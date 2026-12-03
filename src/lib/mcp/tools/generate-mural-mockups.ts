@@ -44,7 +44,11 @@ export default defineTool({
       .describe("Number of mockups to render in 'combined' mode (ignored in 'separate' mode)."),
   },
   annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: true },
-  handler: async ({ artworkUrls, wallUrl, wallUrls, variant, mode, count }) => {
+  handler: async ({ artworkUrls, wallUrl, wallUrls, variant, mode, count }, ctx) => {
+    const userId = ctx.isAuthenticated() ? ctx.getUserId() : null;
+    if (!userId) {
+      return { content: [{ type: "text", text: "Sign-in required." }], isError: true };
+    }
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
       return {
@@ -53,12 +57,25 @@ export default defineTool({
       };
     }
 
+    const { checkServerKeyQuota, recordServerKeyUsage } = await import("@/lib/gen-guard.server");
+    const planned = mode === "combined" ? count : mode === "multiwall" ? (wallUrls?.length ?? 1) : artworkUrls.length;
+    const quota = await checkServerKeyQuota(userId);
+    if (!quota.allowed || quota.remaining < planned) {
+      return { content: [{ type: "text", text: "Daily mockup limit reached. Try again later." }], isError: true };
+    }
+
+    const { isSafeImageUrl } = await import("@/lib/mcp/url-guard");
+    const MAX_BYTES = 10 * 1024 * 1024;
     async function toDataUrl(url: string): Promise<string> {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`Failed to fetch ${url}: ${r.status}`);
-      const ct = r.headers.get("content-type") ?? "image/png";
-      if (!ct.startsWith("image/")) throw new Error(`${url} is not an image (${ct}).`);
+      if (!isSafeImageUrl(url)) throw new Error("Image URLs must be public HTTPS addresses.");
+      const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error("Could not download one of the images.");
+      const ct = r.headers.get("content-type") ?? "";
+      if (!ct.startsWith("image/")) throw new Error("One of the URLs is not an image.");
+      const len = Number(r.headers.get("content-length") ?? 0);
+      if (len > MAX_BYTES) throw new Error("One of the images is too large (max 10 MB).");
       const buf = new Uint8Array(await r.arrayBuffer());
+      if (buf.length > MAX_BYTES) throw new Error("One of the images is too large (max 10 MB).");
       let bin = "";
       for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
       return `data:${ct};base64,${btoa(bin)}`;
@@ -94,6 +111,8 @@ export default defineTool({
     const result = await generateMurals({
       data: { artworkDataUrls, wallDataUrl, wallDataUrls, variant, mode, count, apiKey: null },
     });
+    const made = result.murals.filter((m) => m.imageUrl && !m.error).length;
+    await recordServerKeyUsage(userId, made);
 
     return {
       content: [
