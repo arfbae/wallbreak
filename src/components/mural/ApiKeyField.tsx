@@ -134,7 +134,7 @@ export function ApiKeyField({ value, onChange }: Props) {
               onChange({ ...value, hfSpaces: enabled });
               localStorage.setItem("mural.hfSpaces", enabled ? "1" : "0");
             }} />
-            <span>Use official Hugging Face free Space first (experimental). Uploads and full instructions are sent to Qwen’s public Space; deletion is not guaranteed. Shared daily GPU limits apply. Maximum 3 references including the wall; larger requests skip it. Uses your saved Hugging Face key.</span>
+            <span>Try free Hugging Face image editors first (experimental): Qwen Image Edit 2511, Qwen Image Edit 2509 and a fast 2511 version, one after another. Your pictures and instructions are sent to these public services; deletion is not guaranteed. Shared daily limits apply. Maximum 3 pictures including the wall; larger requests skip them. Uses your saved Hugging Face key if you have one, otherwise the smaller free guest allowance.</span>
           </label>
         </div>
       )}

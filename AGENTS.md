@@ -8,4 +8,4 @@
 - Each mockup in a render pass is wrapped so an unexpected error fails only that panel; multi-wall mode measures and renders every wall independently through the same central router.
 - Pitch writing uses an authenticated server function and request-local streaming Responses helper; drafts never imply email delivery or an attached file until the user shares it.
 - Record walk-through clips in the browser from the exact selected image, keeping scene fidelity and avoiding generation costs.
-- Hugging Face Spaces remain allowlisted, opt-in resources in the central router; preserve every reference and the original prompt, enforce documented input limits, disable prompt rewriting, and never rotate credentials or auto-resubmit a queued Space job.
+- Hugging Face Spaces (only multi-image editors with a verified Gradio /infer signature, tried once each) remain allowlisted, opt-in resources in the central router; preserve every reference and the original prompt, enforce documented input limits, disable prompt rewriting, and never rotate credentials or auto-resubmit a queued Space job.

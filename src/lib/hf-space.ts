@@ -1,20 +1,31 @@
-// Allowlisted official Space only. No arbitrary URLs or community credential sharing.
-export const HF_SPACE_ORIGIN = "https://qwen-qwen-image-edit-2509.hf.space";
+// Allowlisted multi-image Spaces only (verified Gradio /infer signature). No arbitrary URLs.
+export interface HfSpace { model: string; origin: string; cfg: number; steps: number }
+export const HF_SPACES: HfSpace[] = [
+  { model: "Qwen/Qwen-Image-Edit-2511", origin: "https://qwen-qwen-image-edit-2511.hf.space", cfg: 4, steps: 40 },
+  { model: "Qwen/Qwen-Image-Edit-2509", origin: "https://qwen-qwen-image-edit-2509.hf.space", cfg: 4, steps: 40 },
+  { model: "linoyts/Qwen-Image-Edit-2511-Fast", origin: "https://linoyts-qwen-image-edit-2511-fast.hf.space", cfg: 1, steps: 4 },
+];
+export const HF_SPACE_ORIGIN = HF_SPACES[1].origin;
 export const HF_SPACE_MAX_IMAGES = 3;
+export function spaceFor(model: string): HfSpace {
+  return HF_SPACES.find(s => s.model === model) ?? HF_SPACES[1];
+}
 
 export function spaceSupportsRequest(artworks: string[], wall: string | null) {
   return artworks.length > 0 && artworks.length + (wall ? 1 : 0) <= HF_SPACE_MAX_IMAGES;
 }
 
-export function spaceInputs(images: { path: string; mime: string }[], prompt: string) {
+export function spaceInputs(images: { path: string; mime: string }[], prompt: string, space: HfSpace = HF_SPACES[1]) {
   if (images.length < 1 || images.length > HF_SPACE_MAX_IMAGES) throw new Error("This Space supports up to three reference images; none may be dropped.");
-  return [images.map(i => ({ image: { path: i.path, mime_type: i.mime, meta: { _type: "gradio.FileData" } }, caption: null })), prompt, 0, true, 4, 40, 256, 256, false];
+  return [images.map(i => ({ image: { path: i.path, mime_type: i.mime, meta: { _type: "gradio.FileData" } }, caption: null })), prompt, 0, true, space.cfg, space.steps, 256, 256, false];
 }
 
 /** Gradio upload + queued /infer, preserving prompt verbatim and disabling prompt rewriting. */
-export async function callHfSpace(images: string[], prompt: string, token: string, fetchImpl: typeof fetch): Promise<Response> {
+export async function callHfSpace(images: string[], prompt: string, token: string, fetchImpl: typeof fetch, space: HfSpace = HF_SPACES[1]): Promise<Response> {
+  const HF_SPACE_ORIGIN = space.origin;
   const signal = AbortSignal.timeout(360_000);
-  const headers = { Authorization: `Bearer ${token}` };
+  // Without a token the Space's anonymous free allowance applies.
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const form = new FormData();
   const files: { mime: string }[] = [];
   for (let i = 0; i < images.length; i++) {

@@ -298,7 +298,8 @@ export const generateMurals = createServerFn({ method: "POST" })
     // Reuse the caller's HF token; do not rotate tokens to evade ZeroGPU quotas.
     if (data.hfSpaces) {
       const hf = keys.find(k => k.provider === "huggingface");
-      if (hf) keys.unshift({ ...hf, provider: "hfspace", label: "official HF Space" });
+      // Free Spaces go last-resort-first only when opted in; anonymous allowance when no HF token.
+      keys.unshift(hf ? { ...hf, provider: "hfspace", label: "HF free Spaces" } : { provider: "hfspace", label: "HF free Spaces (anonymous)", key: "" } as (typeof keys)[number]);
     }
 
     const meter = async <T extends { keyUsed?: string }>(results: T[]): Promise<T[]> => {

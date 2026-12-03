@@ -10,7 +10,7 @@
 // `MuralRequest`. Every attempt — on every model and every credential — sends
 // that same complete request. The router never degrades a mural request to a
 // text-only prompt.
-import { callHfSpace, spaceSupportsRequest } from "./hf-space";
+import { callHfSpace, spaceFor, spaceSupportsRequest } from "./hf-space";
 
 export type FailureKind =
   | "rate_limit"
@@ -59,7 +59,7 @@ export const PROVIDER_MODELS: Record<ProviderId, readonly string[]> = {
   fal: ["fal-ai/nano-banana-pro/edit", "fal-ai/nano-banana/edit"],
   // Hugging Face Inference Providers, routed to fal's multi-image Qwen editor.
   huggingface: ["fal-ai/qwen-image-edit-2509"],
-  hfspace: ["Qwen/Qwen-Image-Edit-2509"],
+  hfspace: ["Qwen/Qwen-Image-Edit-2511", "Qwen/Qwen-Image-Edit-2509", "linoyts/Qwen-Image-Edit-2511-Fast"],
 };
 
 /** What to tell the user when a provider's account has no money on it. */
@@ -494,7 +494,7 @@ export async function renderImageWithFailover(
 
       try {
         const res = resource.provider === "hfspace"
-          ? await callHfSpace(orderedImages(request), request.prompt, resource.credential.key, doFetch)
+          ? await callHfSpace(orderedImages(request), request.prompt, resource.credential.key, doFetch, spaceFor(resource.model))
           : await (async () => {
               const { url, init } = buildProviderRequest(resource, request);
               return doFetch(url, { ...init, ...(deps.timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });

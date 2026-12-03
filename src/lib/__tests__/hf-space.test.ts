@@ -32,6 +32,25 @@ describe("official free Space", () => {
   it("does not requeue after the free allowance is refused", async () => {
     resetHealth(); let calls = 0;
     const out = await renderImageWithFailover({ artworkDataUrls: ["data:image/png;base64,QQ=="], wallDataUrl: null, prompt: "complete wall mural instructions preserved across every attempt" }, buildResourcePlan([{ provider: "hfspace", label: "test", key: "synthetic" }]), { fetchImpl: (async () => { calls++; return new Response("daily quota", { status: 429 }); }) as typeof fetch });
-    expect(out.ok).toBe(false); expect(calls).toBe(1);
+    expect(out.ok).toBe(false); expect(calls).toBe(3); // one try per allowlisted Space, never resubmitted
+  });
+});
+describe("multiple free Spaces", () => {
+  it("fails over from a Space out of allowance to the next allowlisted Space", async () => {
+    const { HF_SPACES } = await import("../hf-space");
+    resetHealth();
+    const hit: string[] = [];
+    const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url); const origin = new URL(u).origin;
+      if (!hit.includes(origin)) hit.push(origin);
+      if (origin === HF_SPACES[0].origin) return new Response("daily quota", { status: 429 });
+      if (u.endsWith("upload")) return Response.json(["/tmp/art"]);
+      if (u.endsWith("/infer")) { expect(JSON.parse(String(init?.body)).data[1]).toContain("complete wall mural"); return Response.json({ event_id: "j" }); }
+      if (u.includes("/infer/")) return new Response(`event: complete\ndata: [[{"image":{"url":"${origin}/gradio_api/file=r.png"}}],0]\n\n`);
+      return new Response(new Uint8Array([1]), { headers: { "content-type": "image/png" } });
+    }) as typeof fetch;
+    const out = await renderImageWithFailover({ artworkDataUrls: ["data:image/png;base64,QQ=="], wallDataUrl: null, prompt: "complete wall mural instructions preserved across every attempt" }, buildResourcePlan([{ provider: "hfspace", label: "anon", key: "" }]), { fetchImpl: mockFetch });
+    expect(hit.slice(0, 2)).toEqual([HF_SPACES[0].origin, HF_SPACES[1].origin]);
+    expect(out.ok).toBe(true);
   });
 });
