@@ -14,6 +14,7 @@ import { CinematicReveal } from "@/components/mural/CinematicReveal";
 import { ProposalDialog } from "@/components/mural/ProposalDialog";
 import { OutlineDialog } from "@/components/mural/OutlineDialog";
 import { WalkthroughDialog } from "@/components/mural/WalkthroughDialog";
+import { StudioAssistant } from "@/components/mural/StudioAssistant";
 
 import {
   ApiKeyField,
@@ -234,6 +235,7 @@ function MuralStudio() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <StudioAssistant />
             <AuthPill />
             <ApiKeyField value={apiKeyState} onChange={setApiKeyState} />
           </div>
@@ -349,7 +351,12 @@ function MuralStudio() {
         wallImageUrl={selectedMural?.wallUrl ?? wall}
         artworkImageUrls={filledArtworks}
       />
-      <WalkthroughDialog key={selectedMural?.imageUrl ?? "empty-video"} open={videoOpen} onOpenChange={setVideoOpen} imageUrl={selectedMural?.imageUrl ?? null} />
+      <WalkthroughDialog
+        key={selectedMural?.imageUrl ?? "empty-video"}
+        open={videoOpen}
+        onOpenChange={setVideoOpen}
+        imageUrl={selectedMural?.imageUrl ?? null}
+      />
     </main>
   );
 }

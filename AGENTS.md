@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Keep the app assistant on an authenticated streaming route using AI Gateway native Responses events adapted to AI SDK UI messages; persist one owner-scoped conversation and rebuild full model context from saved messages so secrets stay server-side and chats restore across devices.
+
 - Keep outline conversion in the client-side image-processing module using Canny contours, not the AI generation pipeline, to preserve the selected scene's coordinates without redraws or extra generation costs.
 - Outline export uses its own dialog and saves as a mockup library item so source images remain unchanged and existing library workflows stay compatible.
 - Vectorize the Canny matrix with ImageTracer into filled contour paths, removing background layers and retaining the image viewBox so SVG exports scale without embedded raster images.

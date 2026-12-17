@@ -3,7 +3,9 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 type OAuthApi = {
-  getAuthorizationDetails: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
+  getAuthorizationDetails: (
+    id: string,
+  ) => Promise<{ data: any; error: { message: string } | null }>;
   approveAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
   denyAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
 };
@@ -11,7 +13,23 @@ const oauth = () => (supabase.auth as unknown as { oauth: OAuthApi }).oauth;
 
 export const Route = createFileRoute("/.lovable/oauth/consent")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Connect an app — Mural Mockup Studio" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Connect an app — Mural Mockup Studio" },
+      {
+        name: "description",
+        content: "Review and approve an assistant's access to your Mural Mockup Studio account.",
+      },
+      { property: "og:title", content: "Connect an app — Mural Mockup Studio" },
+      {
+        property: "og:description",
+        content: "Approve or decline an app connection to your mural studio account.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   validateSearch: (s: Record<string, unknown>) => ({
     authorization_id: typeof s["authorization_id"] === "string" ? s["authorization_id"] : "",
   }),
@@ -49,9 +67,17 @@ function Consent() {
     const { data, error } = approve
       ? await oauth().approveAuthorization(authorization_id)
       : await oauth().denyAuthorization(authorization_id);
-    if (error) { setBusy(false); setError(error.message); return; }
+    if (error) {
+      setBusy(false);
+      setError(error.message);
+      return;
+    }
     const target = data?.redirect_url ?? data?.redirect_to;
-    if (!target) { setBusy(false); setError("No redirect was returned."); return; }
+    if (!target) {
+      setBusy(false);
+      setError("No redirect was returned.");
+      return;
+    }
     window.location.href = target;
   }
 
@@ -59,11 +85,29 @@ function Consent() {
     <main className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
       <div className="w-full max-w-sm space-y-4 rounded-xl border border-border p-6">
         <h1 className="text-xl font-semibold">Connect {name} to your account</h1>
-        <p className="text-sm text-muted-foreground">This lets {name} make mural mockups as you, counted against your daily limit.</p>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <p className="text-sm text-muted-foreground">
+          This lets {name} make mural mockups as you, counted against your daily limit.
+        </p>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <div className="flex gap-2">
-          <button disabled={busy} onClick={() => decide(true)} className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50">Approve</button>
-          <button disabled={busy} onClick={() => decide(false)} className="flex-1 rounded-md border border-border px-4 py-2 text-sm disabled:opacity-50">Deny</button>
+          <button
+            disabled={busy}
+            onClick={() => decide(true)}
+            className="flex-1 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50"
+          >
+            Approve
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => decide(false)}
+            className="flex-1 rounded-md border border-border px-4 py-2 text-sm disabled:opacity-50"
+          >
+            Deny
+          </button>
         </div>
       </div>
     </main>

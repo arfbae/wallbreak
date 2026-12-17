@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      assistant_messages: {
+        Row: {
+          created_at: string
+          id: string
+          message_id: string
+          ui_message: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message_id: string
+          ui_message: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message_id?: string
+          ui_message?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: []
+      }
       generation_usage: {
         Row: {
           created_at: string

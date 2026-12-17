@@ -95,16 +95,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Generates three distinct mural mockups of uploaded artwork on various surfaces, offering interactive reveals.",
       },
-      {
-        property: "og:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/26810dcf-a060-4ff2-80c6-74241d8381a4",
-      },
-      {
-        name: "twitter:image",
-        content:
-          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/26810dcf-a060-4ff2-80c6-74241d8381a4",
-      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

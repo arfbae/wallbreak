@@ -2,6 +2,12 @@
 
 Working through the audit findings one at a time.
 
+## App assistant
+
+- [ ] Add an AI Gateway assistant that answers questions about the existing app.
+- [ ] Use one conversation with private account-saved messages across devices.
+- [ ] Verify streaming, history restoration, sign-in protection and narrow-screen layout.
+
 ## Client pitches and free fallback options
 
 - [ ] Pitch email from selected mockup and investment, with editable draft and PDF sharing/download.
