@@ -217,17 +217,20 @@ function MuralStudio() {
     [murals, selected],
   );
 
-  const muralIds = useMemo(() => (murals ?? []).map((m) => m.id), [murals]);
+  const muralIds = useMemo(
+    () => (murals ?? []).filter((m) => m.imageUrl).map((m) => m.id),
+    [murals],
+  );
 
   return (
-    <main className="min-h-screen bg-[var(--studio-bg)] text-white">
+    <main className="min-h-screen bg-background text-foreground">
       <Toaster theme="dark" position="top-center" />
 
-      <div className="relative mx-auto flex max-w-[1320px] flex-col gap-10 px-5 py-10 md:px-8">
+      <div className="relative mx-auto flex max-w-[1320px] flex-col gap-7 px-5 py-7 md:px-8">
         {/* Header */}
-        <header className="flex flex-col gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-white/35">
+            <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
               Mural visualisation
             </div>
             <h1 className="mt-2 font-display text-3xl font-medium tracking-tight md:text-4xl">
@@ -237,9 +240,21 @@ function MuralStudio() {
           <div className="flex flex-wrap items-center gap-2">
             <StudioAssistant />
             <AuthPill />
-            <ApiKeyField value={apiKeyState} onChange={setApiKeyState} />
           </div>
         </header>
+
+        <details className="rounded-xl border border-border bg-card p-4">
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Image services and API keys · optional settings
+          </summary>
+          <div className="mt-3">
+            <p className="mb-3 text-sm text-muted-foreground">
+              Built-in AI is available without a personal key when workspace AI credits are
+              available. Manage backup services here.
+            </p>
+            <ApiKeyField value={apiKeyState} onChange={setApiKeyState} />
+          </div>
+        </details>
 
         {/* Upload + Generate */}
         <section>
@@ -284,11 +299,11 @@ function MuralStudio() {
         {/* Triptych */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/35">
-              Mockups
+            <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              Your mockups
             </div>
             {mutation.isPending && mutation.variables === "retry" && (
-              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/50">
+              <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
                 Recomposing…
               </div>
             )}
@@ -307,6 +322,8 @@ function MuralStudio() {
         {/* Controls */}
         <section>
           <ControlDock
+            imageUrl={selectedMural?.imageUrl ?? null}
+            name={selectedMural?.name ?? null}
             hasMurals={!!murals?.some((m) => m.imageUrl)}
             selected={selected}
             onSelect={setSelected}
@@ -323,7 +340,7 @@ function MuralStudio() {
           />
         </section>
 
-        <footer className="border-t border-white/10 pt-5 text-xs text-white/35">
+        <footer className="border-t border-border pt-5 text-xs text-muted-foreground">
           Upload artwork and a wall photo, render mockups, then export a client proposal.
         </footer>
       </div>

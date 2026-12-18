@@ -1,8 +1,6 @@
 import { motion } from "framer-motion";
-import { AlertCircle, BookmarkPlus, Layers, Loader2, Type } from "lucide-react";
+import { AlertCircle, Layers, Loader2, Type, Check } from "lucide-react";
 import type { LetteringSignal } from "@/lib/graffiti-style";
-import { toast } from "sonner";
-import { saveLibraryItem } from "@/lib/library";
 import { cn } from "@/lib/utils";
 import { DebugOverlay } from "./DebugOverlay";
 
@@ -28,19 +26,19 @@ function letteringLabel(
   if (s.status === "read")
     return {
       text: `${prefix}Letters read “${s.text}” · ${pct}%`,
-      tone: "bg-emerald-500/80 text-black",
+      tone: "bg-primary/15 text-primary",
       title: "Lettering was clearly legible and copied exactly.",
     };
   if (s.status === "preserved-shapes")
     return {
       text: `${prefix}Shapes kept · word unclear (${pct}%)`,
-      tone: "bg-amber-400/90 text-black",
+      tone: "bg-secondary text-secondary-foreground",
       title:
         "Lettering wasn't clear enough to read, so letter shapes were preserved instead of guessing a word.",
     };
   return {
     text: `${prefix}Style unclear · shapes kept`,
-    tone: "bg-white/80 text-black",
+    tone: "bg-muted text-muted-foreground",
     title: "Couldn't tell the graffiti style; letter shapes preserved, no word guessed.",
   };
 }
@@ -90,154 +88,100 @@ export function MuralTriptych({
         : "md:grid-cols-3";
 
   return (
-    <div
-      className={cn(
-        "relative grid grid-cols-1 gap-[2px] overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/10",
-        gridCols,
-      )}
-    >
+    <div className={cn("grid grid-cols-1 gap-4", gridCols)}>
       {slots.map((m, i) => {
+        const mural = m as Mural;
         const isSelected = selected === m.id;
         return (
-          <motion.button
+          <motion.article
             key={`${m.id}-${retryNonce}`}
-            onClick={() => m.imageUrl && onSelect(m.id)}
-            disabled={!m.imageUrl}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: i * 0.08 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             className={cn(
-              "group relative aspect-[3/4] w-full overflow-hidden bg-[#0a0a0f] text-left transition-all md:aspect-[3/4]",
-              m.imageUrl ? "cursor-pointer" : "cursor-default",
-              isSelected && "ring-2 ring-inset ring-[var(--studio-accent)]",
+              "min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground",
+              isSelected ? "border-primary ring-1 ring-primary" : "border-border",
             )}
           >
-            {m.imageUrl ? (
-              <motion.img
-                key={m.imageUrl}
-                src={m.imageUrl}
-                alt={m.name}
-                initial={{ opacity: 0, scale: 1.04 }}
-                animate={{
-                  opacity: 1,
-                  scale: isSelected ? 1.03 : 1,
-                }}
-                transition={{ duration: 0.8, ease: "easeOut" }}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-white/40">
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                    <div className="font-mono text-[10px] uppercase tracking-[0.2em]">
-                      Rendering scene {i + 1}
-                    </div>
-                  </>
-                ) : (m as Mural).error ? (
-                  <>
-                    <AlertCircle className="h-6 w-6 text-red-400/70" />
-                    <div className="px-4 text-center font-mono text-[10px] uppercase tracking-[0.15em] text-red-300/70">
-                      {(m as Mural).error}
-                    </div>
-                  </>
-                ) : (
-                  <div className="font-mono text-[10px] uppercase tracking-[0.2em]">
-                    Awaiting render
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* HUD overlay */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4">
-              <div className="flex items-start justify-between">
-                <div className="rounded-md bg-black/50 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-white/80 backdrop-blur-md">
-                  {String(i + 1).padStart(2, "0")} / {String(slots.length).padStart(2, "0")}
+            <button
+              type="button"
+              aria-label={`Select ${m.name}`}
+              aria-pressed={isSelected}
+              disabled={!m.imageUrl || isGenerating}
+              onClick={() => m.imageUrl && onSelect(m.id)}
+              className="relative flex aspect-[4/3] w-full items-center justify-center bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              {m.imageUrl ? (
+                <img src={m.imageUrl} alt={m.name} className="h-full w-full object-contain" />
+              ) : (
+                <div className="flex flex-col items-center gap-3 p-5 text-center text-sm text-muted-foreground">
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                      <span>Creating mockup {i + 1}…</span>
+                    </>
+                  ) : mural.error ? (
+                    <>
+                      <AlertCircle className="h-6 w-6 text-destructive" />
+                      <span>{mural.error}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Layers className="h-7 w-7" />
+                      <span>Your finished mockup will appear here</span>
+                    </>
+                  )}
                 </div>
-                {m.imageUrl && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Save mockup to library"
-                    title="Save mockup to library"
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      try {
-                        let url = m.imageUrl!;
-                        if (!url.startsWith("data:")) {
-                          const blob = await (await fetch(url)).blob();
-                          url = await new Promise<string>((res, rej) => {
-                            const r = new FileReader();
-                            r.onload = () => res(r.result as string);
-                            r.onerror = rej;
-                            r.readAsDataURL(blob);
-                          });
-                        }
-                        await saveLibraryItem("mockup", url, m.name);
-                        toast.success("Mockup saved to library");
-                      } catch {
-                        toast.error("Could not save mockup.");
-                      }
-                    }}
-                    className="pointer-events-auto ml-auto mr-2 rounded-md bg-black/50 p-1.5 text-white/80 backdrop-blur-md hover:bg-black/70 hover:text-white"
-                  >
-                    <BookmarkPlus className="h-3.5 w-3.5" />
+              )}
+              {showDebug && <DebugOverlay sceneId={m.id} />}
+            </button>
+            <div className="space-y-2 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="min-w-0 truncate font-medium">{m.name}</h3>
+                {isSelected && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-1 text-xs text-primary">
+                    <Check className="h-3 w-3" />
+                    Selected
                   </span>
                 )}
-                {isSelected && (
-                  <div className="rounded-md bg-[var(--studio-accent)] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-black">
-                    Selected
-                  </div>
-                )}
               </div>
-              <div className="space-y-1">
-                {(m as Mural).backdropAdded && (
-                  <div className="pb-1">
-                    <span
-                      title="The artwork had no background, so a matching painted backdrop was added."
-                      className="inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-white/85 backdrop-blur-md"
-                    >
-                      <Layers className="h-3 w-3" />
-                      Backdrop added
-                    </span>
-                  </div>
-                )}
-                {(m as Mural).lettering?.length ? (
-                  <div className="flex flex-wrap gap-1 pb-1">
-                    {(m as Mural).lettering!.map((s) => {
-                      const l = letteringLabel(s, (m as Mural).lettering!.length > 1);
-                      return (
-                        <span
-                          key={s.artwork}
-                          title={l.title}
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]",
-                            l.tone,
-                          )}
-                        >
-                          <Type className="h-3 w-3" />
-                          {l.text}
-                        </span>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                <div className="font-display text-lg leading-tight text-white drop-shadow-lg">
-                  {m.name}
+              <p className="text-xs text-muted-foreground">
+                {m.imageUrl
+                  ? isSelected
+                    ? "Use the review tools below for this mockup."
+                    : "Select to view, save or export this mockup."
+                  : "Upload your images above to get started."}
+              </p>
+              {mural.backdropAdded && (
+                <span
+                  title="A matching painted backdrop was added."
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                >
+                  <Layers className="h-3 w-3" />
+                  Backdrop added
+                </span>
+              )}
+              {mural.lettering?.length ? (
+                <div className="flex flex-wrap gap-1">
+                  {mural.lettering.map((signal) => {
+                    const label = letteringLabel(signal, mural.lettering!.length > 1);
+                    return (
+                      <span
+                        key={signal.artwork}
+                        title={label.title}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs",
+                          label.tone,
+                        )}
+                      >
+                        <Type className="h-3 w-3" />
+                        {label.text}
+                      </span>
+                    );
+                  })}
                 </div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">
-                  {(m as Mural).wallUrl ? "On your wall photo" : sceneLabel(m.id)}
-                </div>
-              </div>
+              ) : null}
             </div>
-
-            {/* Debug overlay */}
-            {showDebug && <DebugOverlay sceneId={m.id} />}
-
-            {/* Hover scrim */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20 opacity-100" />
-          </motion.button>
+          </motion.article>
         );
       })}
     </div>

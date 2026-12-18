@@ -2,6 +2,17 @@
 
 Working through the audit findings one at a time.
 
+## Simpler studio and finished mockups
+
+- [ ] Group finished-mockup viewing, downloads, outlines, proposals and videos into one review area.
+- [ ] Show the entire result without crop or selection zoom; verify review actions and small-screen layout.
+- [ ] Simplify the main studio hierarchy while preserving all existing tools.
+
+## Simpler image workflow
+
+- [ ] Make computer uploads and saved-image reuse explicit; show save location and recoverable errors.
+- [ ] Verify upload, save, preview, search, reuse and narrow-screen layout.
+
 ## Selected security fixes
 
 - [x] Revoke shared-image access when cloud deletion completes; retain and retry offline or failed file deletions; block sharing deleted items (7 regression tests passed).
