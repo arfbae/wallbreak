@@ -57,10 +57,20 @@ export function LibraryPanel({ currentArtworks, currentWall, onLoadArtwork, onLo
   };
 
   const remove = async (id: string) => {
-    await deleteLibraryItem(id);
-    await refresh();
+    try {
+      const result = await deleteLibraryItem(id);
+      await refresh();
+      setDeleteNotice(
+        result.pendingCloudDeletion
+          ? "Removed on this device. Shared links may still work until you sign in and cloud deletion finishes."
+          : null,
+      );
+    } catch {
+      setDeleteNotice("Could not delete this item. Please try again.");
+    }
   };
 
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [expirySeconds, setExpirySeconds] = useState(EXPIRY_OPTIONS[2].seconds);
   const [sharedId, setSharedId] = useState<string | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
@@ -108,6 +118,11 @@ export function LibraryPanel({ currentArtworks, currentWall, onLoadArtwork, onLo
 
       {open && (
         <div className="mt-4 space-y-4">
+          {deleteNotice && (
+            <p role="status" className="text-sm text-white/60">
+              {deleteNotice}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               disabled={!hasArtwork || busy}

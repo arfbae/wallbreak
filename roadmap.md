@@ -2,6 +2,11 @@
 
 Working through the audit findings one at a time.
 
+## Selected security fixes
+
+- [x] Revoke shared-image access when cloud deletion completes; retain and retry offline or failed file deletions; block sharing deleted items (7 regression tests passed).
+- [ ] Restrict MCP image fetches to approved sources — waiting for confirmation to limit external image links to the owner's library.
+
 ## App assistant
 
 - [ ] Add an AI Gateway assistant that answers questions about the existing app.

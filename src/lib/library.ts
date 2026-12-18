@@ -107,6 +107,7 @@ async function uploadCloudFile(userId: string, id: string, dataUrl: string): Pro
 }
 
 async function pushLocalToCloud(userId: string, item: LibraryItem): Promise<LibraryItem> {
+  if (item.deletedAt) return deleteCloudItem(userId, item);
   // Ensure file present when we have raw data; if item was cloud-origin with only a
   // rename change we can skip re-upload.
   let path = item.storagePath;
@@ -126,6 +127,35 @@ async function pushLocalToCloud(userId: string, item: LibraryItem): Promise<Libr
   return { ...item, remote: true, storagePath: path, dirty: false };
 }
 
+// Keep the tombstone pending until BOTH the row and its file are removed.
+// Repeating a storage removal is safe, so interrupted/offline deletes can retry.
+async function deleteCloudItem(userId: string, item: LibraryItem): Promise<LibraryItem> {
+  const { data: row, error: lookupError } = await supabase
+    .from("library_items")
+    .select("storage_path")
+    .eq("id", item.id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  const path = row?.storage_path ?? item.storagePath;
+  if (row) {
+    const { error } = await supabase
+      .from("library_items")
+      .update({
+        deleted_at: new Date(item.deletedAt!).toISOString(),
+        updated_at: new Date(item.updatedAt).toISOString(),
+      })
+      .eq("id", item.id)
+      .eq("user_id", userId);
+    if (error) throw error;
+  }
+  if (path) {
+    const { error } = await supabase.storage.from(BUCKET).remove([path]);
+    if (error) throw error;
+  }
+  return { ...item, remote: true, ...(path ? { storagePath: path } : {}), dirty: false };
+}
+
 // ---------- merge / sync ----------
 async function syncWithCloud(userId: string): Promise<LibraryItem[]> {
   const localItems = await listLocalAll();
@@ -143,7 +173,7 @@ async function syncWithCloud(userId: string): Promise<LibraryItem[]> {
     const cloudDeletedAt = row.deleted_at ? new Date(row.deleted_at).getTime() : undefined;
     const local = localMap.get(row.id);
 
-    if (local && local.updatedAt > cloudUpdatedAt) {
+    if (local && (local.updatedAt > cloudUpdatedAt || (local.deletedAt && local.dirty))) {
       // Local is newer — push (may be rename or tombstone).
       try {
         const pushed = await pushLocalToCloud(userId, local);
@@ -156,7 +186,7 @@ async function syncWithCloud(userId: string): Promise<LibraryItem[]> {
 
     // Cloud is newer or equal — adopt cloud version locally.
     let dataUrl = local?.dataUrl;
-    if (!dataUrl || (local && local.storagePath !== row.storage_path)) {
+    if (!cloudDeletedAt && (!dataUrl || (local && local.storagePath !== row.storage_path))) {
       dataUrl = (await downloadCloudDataUrl(row.storage_path)) ?? "";
     }
     const merged: LibraryItem = {
@@ -171,7 +201,15 @@ async function syncWithCloud(userId: string): Promise<LibraryItem[]> {
       storagePath: row.storage_path,
       dirty: false,
     };
-    if (merged.dataUrl) await putLocal(merged);
+    if (cloudDeletedAt) {
+      // Also revoke files left behind by older versions of the sync code.
+      try {
+        await putLocal(await deleteCloudItem(userId, merged));
+      } catch (e) {
+        await putLocal({ ...merged, dirty: true });
+        console.warn("cloud file deletion pending", row.id, e);
+      }
+    } else if (merged.dataUrl) await putLocal(merged);
   }
 
   // 2. Local-only items → push if not yet in cloud.
@@ -255,7 +293,7 @@ export async function renameLibraryItem(id: string, name: string): Promise<void>
   }
 }
 
-export async function deleteLibraryItem(id: string): Promise<void> {
+export async function deleteLibraryItem(id: string): Promise<{ pendingCloudDeletion: boolean }> {
   const local = await getLocal(id);
   const now = Date.now();
   const tombstone: LibraryItem = local
@@ -275,16 +313,8 @@ export async function deleteLibraryItem(id: string): Promise<void> {
   const uid = await currentUserId();
   if (uid) {
     try {
-      const { error } = await supabase
-        .from("library_items")
-        .update({ deleted_at: new Date(now).toISOString() })
-        .eq("id", id);
-      if (error) throw error;
-      // Best-effort: remove the underlying file too so storage doesn't linger.
-      if (local?.storagePath) {
-        await supabase.storage.from(BUCKET).remove([local.storagePath]);
-      }
-      await putLocal({ ...tombstone, dirty: false, remote: true });
+      await putLocal(await deleteCloudItem(uid, tombstone));
+      return { pendingCloudDeletion: false };
     } catch (e) {
       console.warn("cloud delete failed, will retry on next sync", e);
     }
@@ -293,6 +323,7 @@ export async function deleteLibraryItem(id: string): Promise<void> {
     // just removing the empty record now; nothing to sync.
     if (!local || !local.storagePath) await del(keyFor(id));
   }
+  return { pendingCloudDeletion: !!(local?.storagePath || local?.remote) };
 }
 
 // ---------- migration ----------
@@ -329,12 +360,23 @@ export async function createShareLink(
   item: LibraryItem,
   expiresInSeconds: number = 60 * 60 * 24 * 7, // 7 days
 ): Promise<string> {
+  const local = await getLocal(item.id);
+  if (item.deletedAt || local?.deletedAt) throw new Error("Deleted items cannot be shared.");
   if (!item.storagePath) {
     throw new Error("This item is only stored locally. Sign in to sync it, then share.");
   }
+  const { data: row, error: lookupError } = await supabase
+    .from("library_items")
+    .select("storage_path")
+    .eq("id", item.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (lookupError || !row) {
+    throw new Error("This item is no longer available to share. Refresh your library.");
+  }
   const { data, error } = await supabase.storage
     .from("library")
-    .createSignedUrl(item.storagePath, expiresInSeconds);
+    .createSignedUrl(row.storage_path, expiresInSeconds);
   if (error || !data?.signedUrl) {
     throw error ?? new Error("Failed to create share link");
   }
