@@ -2,6 +2,12 @@
 
 Working through the audit findings one at a time.
 
+## Multi-provider architecture integration
+
+- [x] Integrate capability filtering, Retry-After cooldowns, bounded attempt starts and safety/ambiguous-result stops into the existing central router; keep existing model selection and full references.
+- [x] Test full-reference preservation, refusal handling, cooldowns, retry bounds and output-download failures (114 tests passed; build OK). Service guidance browser-checked at desktop and 566×416; real provider rendering not exercised.
+- [ ] Additional services, accurate dollar budgets and distributed health require verified multi-image contracts, authorized connections and provider billing data; the attachment alone does not establish these.
+
 ## Simpler studio and finished mockups
 
 - [ ] Group finished-mockup viewing, downloads, outlines, proposals and videos into one review area.

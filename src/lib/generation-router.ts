@@ -10,7 +10,8 @@
 // `MuralRequest`. Every attempt — on every model and every credential — sends
 // that same complete request. The router never degrades a mural request to a
 // text-only prompt.
-import { callHfSpace, spaceFor, spaceSupportsRequest } from "./hf-space";
+import { callHfSpace, spaceFor } from "./hf-space";
+import { supportsMuralReferences } from "./mural-provider-capabilities";
 
 export type FailureKind =
   | "rate_limit"
@@ -21,7 +22,8 @@ export type FailureKind =
   | "server"
   | "network"
   | "no_image"
-  | "bad_request";
+  | "bad_request"
+  | "policy";
 
 export interface MuralRequest {
   /** Fully assembled mural prompt — never reduced or truncated on failover. */
@@ -59,7 +61,11 @@ export const PROVIDER_MODELS: Record<ProviderId, readonly string[]> = {
   fal: ["fal-ai/nano-banana-pro/edit", "fal-ai/nano-banana/edit"],
   // Hugging Face Inference Providers, routed to fal's multi-image Qwen editor.
   huggingface: ["fal-ai/qwen-image-edit-2509"],
-  hfspace: ["Qwen/Qwen-Image-Edit-2511", "Qwen/Qwen-Image-Edit-2509", "linoyts/Qwen-Image-Edit-2511-Fast"],
+  hfspace: [
+    "Qwen/Qwen-Image-Edit-2511",
+    "Qwen/Qwen-Image-Edit-2509",
+    "linoyts/Qwen-Image-Edit-2511-Fast",
+  ],
 };
 
 /** What to tell the user when a provider's account has no money on it. */
@@ -152,6 +158,7 @@ const COOLDOWN_MS: Record<FailureKind, number> = {
   network: 30_000,
   no_image: 15_000,
   bad_request: 0,
+  policy: 0,
 };
 
 const STATE_FOR: Record<FailureKind, HealthState> = {
@@ -164,6 +171,7 @@ const STATE_FOR: Record<FailureKind, HealthState> = {
   network: "temporarily_unavailable",
   no_image: "temporarily_unavailable",
   bad_request: "available",
+  policy: "available",
 };
 
 const USER_MESSAGE: Record<FailureKind, string> = {
@@ -176,6 +184,8 @@ const USER_MESSAGE: Record<FailureKind, string> = {
   network: "Could not reach the image service. Please try again.",
   no_image: "The image service did not return a mockup. Please try again.",
   bad_request: "This request could not be rendered. Try smaller or different images.",
+  policy:
+    "The image service declined this request under its content rules. Your images are unchanged; review the artwork and instructions before trying again.",
 };
 
 /**
@@ -183,6 +193,7 @@ const USER_MESSAGE: Record<FailureKind, string> = {
  * up, bad key, busy) rather than whichever failure happened to come last.
  */
 const FAILURE_PRIORITY: FailureKind[] = [
+  "policy",
   "credits",
   "auth",
   "rate_limit",
@@ -233,11 +244,12 @@ export function isUsable(id: string, now = Date.now()): boolean {
   return getHealth(id, now).cooldownUntil <= now;
 }
 
-export function markFailure(id: string, failure: FailureKind, now = Date.now()) {
+export function markFailure(id: string, failure: FailureKind, now = Date.now(), retryAfterMs = 0) {
   const prev = getHealth(id, now);
   health.set(id, {
     state: STATE_FOR[failure],
-    cooldownUntil: COOLDOWN_MS[failure] ? now + COOLDOWN_MS[failure] : 0,
+    cooldownUntil:
+      COOLDOWN_MS[failure] || retryAfterMs ? now + Math.max(COOLDOWN_MS[failure], retryAfterMs) : 0,
     recentFailures: prev.recentFailures + 1,
     lastSuccess: prev.lastSuccess,
     lastFailure: failure,
@@ -278,6 +290,11 @@ export function classifyStatus(status: number, body = ""): FailureKind {
   if (status === 400 && /api key not valid|api_key_invalid|invalid api key/i.test(body)) {
     return "auth";
   }
+  if (
+    [400, 403, 422].includes(status) &&
+    /content[_ -]?policy|safety|moderation|blocked prompt|prohibited content/i.test(body)
+  )
+    return "policy";
   if (status === 429) return "rate_limit";
   if (status === 401) return "auth";
   if (status === 403) return "auth";
@@ -285,6 +302,7 @@ export function classifyStatus(status: number, body = ""): FailureKind {
   if (status === 404) return "model_unavailable";
   if (status === 408 || status === 504) return "timeout";
   if (status >= 500) return "server";
+  if (status === 422) return "bad_request";
   if (status === 400) {
     return /model|not supported|unsupported|unavailable/i.test(body)
       ? "model_unavailable"
@@ -302,7 +320,10 @@ export function classifyStatus(status: number, body = ""): FailureKind {
  * Primary model across all credentials first, then the alternate models — so a
  * bad credential fails over before the whole model cascade is burned.
  */
-export function buildResourcePlan(credentials: Credential[], models?: readonly string[]): Resource[] {
+export function buildResourcePlan(
+  credentials: Credential[],
+  models?: readonly string[],
+): Resource[] {
   // Round-robin by model depth: every credential's best model first (in the
   // caller's order), then every credential's second model, and so on — so an
   // empty account fails over to the next service before burning its cascade.
@@ -335,6 +356,11 @@ export interface RouterDeps {
   timeoutMs?: number;
   /** Bounded retries for transient failures (timeout / 5xx / network). */
   maxTransientRetries?: number;
+  /** Only retry inference when the adapter guarantees safe replay. Off by default. */
+  safeTransientReplay?: boolean;
+  /** Bounds new attempts, not an in-flight generation that may already be billed. */
+  maxAttempts?: number;
+  maxElapsedMs?: number;
 }
 
 function splitDataUrl(url: string): { mimeType: string; data: string } {
@@ -416,7 +442,9 @@ export function extractImage(provider: ProviderId, data: unknown): string | null
     const parts: any[] = d.candidates?.[0]?.content?.parts ?? [];
     const img = parts.find((p) => p?.inlineData?.data || p?.inline_data?.data);
     const inline = img?.inlineData ?? img?.inline_data;
-    return inline ? `data:${inline.mimeType ?? inline.mime_type ?? "image/png"};base64,${inline.data}` : null;
+    return inline
+      ? `data:${inline.mimeType ?? inline.mime_type ?? "image/png"};base64,${inline.data}`
+      : null;
   }
   if (provider === "fal" || provider === "huggingface" || provider === "hfspace") {
     const url = d.images?.[0]?.url ?? d.image?.url;
@@ -451,6 +479,32 @@ export function assertCompleteRequest(request: MuralRequest) {
   }
 }
 
+/** Retry-After can be seconds or an HTTP date. Never shorten a provider cooldown. */
+export function retryAfterDelay(value: string | null, now: number): number {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - now) : 0;
+}
+
+function responseRefused(data: unknown): boolean {
+  if (!data || typeof data !== "object") return false;
+  const d = data as Record<string, unknown>;
+  const feedback = d["promptFeedback"] as { blockReason?: unknown } | undefined;
+  if (feedback?.blockReason && feedback.blockReason !== "BLOCK_REASON_UNSPECIFIED") return true;
+  const candidates = d["candidates"];
+  if (
+    Array.isArray(candidates) &&
+    candidates.some((c) =>
+      ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "IMAGE_SAFETY"].includes(c?.finishReason),
+    )
+  )
+    return true;
+  const choices = d["choices"];
+  return Array.isArray(choices) && choices.some((c) => Boolean(c?.message?.refusal));
+}
+
 export async function renderImageWithFailover(
   request: MuralRequest,
   resources: Resource[],
@@ -462,12 +516,25 @@ export async function renderImageWithFailover(
   const now = deps.now ?? (() => Date.now());
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const timeoutMs = deps.timeoutMs ?? 180_000;
-  const maxTransientRetries = deps.maxTransientRetries ?? 1;
+  const maxTransientRetries = deps.safeTransientReplay
+    ? Math.min(1, Math.max(0, deps.maxTransientRetries ?? 1))
+    : 0;
+  const maxAttempts = Math.min(24, Math.max(1, deps.maxAttempts ?? 12));
+  const maxElapsedMs = Math.max(1, deps.maxElapsedMs ?? 8 * 60_000);
+  const renderStarted = now();
 
   const attempts: AttemptLog[] = [];
   let lastFailure: FailureKind = "server";
 
-  const usable = resources.filter((r) => isUsable(r.id, now()) && (r.provider !== "hfspace" || spaceSupportsRequest(request.artworkDataUrls, request.wallDataUrl)));
+  const usable = resources.filter(
+    (r) =>
+      isUsable(r.id, now()) &&
+      supportsMuralReferences(
+        r.provider,
+        request.artworkDataUrls.length,
+        Boolean(request.wallDataUrl),
+      ),
+  );
   const plan = usable.length > 0 ? usable : [];
 
   if (plan.length === 0) {
@@ -485,29 +552,49 @@ export async function renderImageWithFailover(
   }
 
   for (const resource of plan) {
+    if (attempts.length >= maxAttempts || now() - renderStarted >= maxElapsedMs) break;
     if (!isUsable(resource.id, now())) continue;
 
     for (let attempt = 1; attempt <= maxTransientRetries + 1; attempt++) {
+      if (attempts.length >= maxAttempts || now() - renderStarted >= maxElapsedMs) break;
       const started = now();
+      let retryAfterMs = 0;
       let failure: FailureKind | null = null;
       let imageUrl: string | null = null;
 
       try {
-        const res = resource.provider === "hfspace"
-          ? await callHfSpace(orderedImages(request), request.prompt, resource.credential.key, doFetch, spaceFor(resource.model))
-          : await (async () => {
-              const { url, init } = buildProviderRequest(resource, request);
-              return doFetch(url, { ...init, ...(deps.timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
-            })();
+        const res =
+          resource.provider === "hfspace"
+            ? await callHfSpace(
+                orderedImages(request),
+                request.prompt,
+                resource.credential.key,
+                doFetch,
+                spaceFor(resource.model),
+              )
+            : await (async () => {
+                const { url, init } = buildProviderRequest(resource, request);
+                return doFetch(url, {
+                  ...init,
+                  ...(deps.timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+                });
+              })();
         if (!res.ok) {
           const text = await res.text().catch(() => "");
           failure = classifyStatus(res.status, text);
+          if (failure === "rate_limit")
+            retryAfterMs = retryAfterDelay(res.headers.get("Retry-After"), now());
         } else {
-          imageUrl = extractImage(resource.provider, await res.json());
+          const data: unknown = await res.json();
+          if (responseRefused(data)) failure = "policy";
+          else imageUrl = extractImage(resource.provider, data);
           if (imageUrl && /^https?:/i.test(imageUrl)) {
             imageUrl = await toDataUrl(imageUrl, doFetch);
+            // The render succeeded: never generate a duplicate just because
+            // downloading its temporary output failed.
+            if (!imageUrl) failure = "network";
           }
-          if (!imageUrl) failure = "no_image";
+          if (!imageUrl && !failure) failure = "no_image";
         }
       } catch (err) {
         const name = err instanceof Error ? err.name : "";
@@ -536,13 +623,26 @@ export async function renderImageWithFailover(
 
       const transient =
         lastFailure === "timeout" || lastFailure === "server" || lastFailure === "network";
-      if (transient && resource.provider !== "hfspace" && attempt <= maxTransientRetries) {
+      if (
+        transient &&
+        resource.provider !== "hfspace" &&
+        resource.provider !== "lovable" &&
+        attempt <= maxTransientRetries
+      ) {
         // Bounded exponential backoff, then one more try on the same resource.
         await sleep(Math.min(4_000, 500 * 2 ** (attempt - 1)));
         continue;
       }
 
-      markFailure(resource.id, lastFailure, now());
+      markFailure(resource.id, lastFailure, now(), retryAfterMs);
+      // A refusal is not an outage. Do not route around safety rules or replay
+      // malformed requests. Ambiguous failures may already have been billed.
+      if (["policy", "bad_request", "timeout", "network", "server"].includes(lastFailure)) {
+        const message = ["timeout", "network", "server"].includes(lastFailure)
+          ? "The image service did not confirm completion. It may still be processing your mockup, so automatic retries stopped to avoid duplicate charges. Your uploads are unchanged."
+          : USER_MESSAGE[lastFailure];
+        return { ok: false, failure: lastFailure, message, attempts };
+      }
       if (lastFailure === "auth" || lastFailure === "credits") {
         // A rejected or empty account fails for every model on it — skip them.
         for (const other of plan) {
@@ -573,6 +673,7 @@ const SHORT_REASON: Record<FailureKind, string> = {
   network: "unreachable",
   no_image: "no picture returned",
   bad_request: "request refused",
+  policy: "content rules declined the request",
 };
 
 /**

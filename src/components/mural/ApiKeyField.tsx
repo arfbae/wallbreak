@@ -120,6 +120,11 @@ export function ApiKeyField({ value, onChange }: Props) {
               401/403 → next key → {value.serverFallback ? "server" : "fail"}
             </span>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Every backup must accept your artwork and wall together. Services that cannot use all
+            your pictures are skipped. Free allowances are limited, not unlimited. Safety refusals
+            and uncertain completion stop automatic retries to avoid repeated charges.
+          </p>
           <PasteImport
             existing={value.keys}
             onSave={(add) => {
@@ -129,12 +134,22 @@ export function ApiKeyField({ value, onChange }: Props) {
             }}
           />
           <label className="flex items-start gap-2 text-xs text-muted-foreground">
-            <Checkbox checked={value.hfSpaces === true} onCheckedChange={checked => {
-              const enabled = checked === true;
-              onChange({ ...value, hfSpaces: enabled });
-              localStorage.setItem("mural.hfSpaces", enabled ? "1" : "0");
-            }} />
-            <span>Try free Hugging Face image editors first (experimental): Qwen Image Edit 2511, Qwen Image Edit 2509 and a fast 2511 version, one after another. Your pictures and instructions are sent to these public services; deletion is not guaranteed. Shared daily limits apply. Maximum 3 pictures including the wall; larger requests skip them. Uses your saved Hugging Face key if you have one, otherwise the smaller free guest allowance.</span>
+            <Checkbox
+              checked={value.hfSpaces === true}
+              onCheckedChange={(checked) => {
+                const enabled = checked === true;
+                onChange({ ...value, hfSpaces: enabled });
+                localStorage.setItem("mural.hfSpaces", enabled ? "1" : "0");
+              }}
+            />
+            <span>
+              Try free Hugging Face image editors first (experimental): Qwen Image Edit 2511, Qwen
+              Image Edit 2509 and a fast 2511 version, one after another. Your pictures and
+              instructions are sent to these public services; deletion is not guaranteed. Shared
+              daily limits apply. Maximum 3 pictures including the wall; larger requests skip them.
+              Uses your saved Hugging Face key if you have one, otherwise the smaller free guest
+              allowance.
+            </span>
           </label>
         </div>
       )}
@@ -259,5 +274,9 @@ export function loadStoredApiKeyState(): ApiKeyState {
     /* ignore */
   }
   const fb = localStorage.getItem(FALLBACK_KEY);
-  return { keys, serverFallback: fb === null ? true : fb === "1", hfSpaces: localStorage.getItem("mural.hfSpaces") === "1" };
+  return {
+    keys,
+    serverFallback: fb === null ? true : fb === "1",
+    hfSpaces: localStorage.getItem("mural.hfSpaces") === "1",
+  };
 }
