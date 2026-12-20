@@ -49,6 +49,13 @@ export default defineTool({
     if (!userId) {
       return { content: [{ type: "text", text: "Sign-in required." }], isError: true };
     }
+    const { isOwner } = await import("@/lib/owner");
+    if (!isOwner(userId)) {
+      return {
+        content: [{ type: "text", text: "This studio is private to its owner." }],
+        isError: true,
+      };
+    }
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) {
       return {
