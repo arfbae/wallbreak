@@ -97,6 +97,7 @@ async function generateOne(
   name: string;
   imageUrl: string | null;
   error?: string;
+  failure?: string;
   keyUsed?: string;
 }> {
   if (keys.length === 0) {
@@ -152,15 +153,30 @@ async function generateOne(
   );
 
   if (!outcome.ok) {
+    // The router already sanitized the provider body; log and surface the
+    // real 400/404/422 diagnostics instead of a bare failure kind.
+    const diag = [
+      outcome.status ? `status=${outcome.status}` : null,
+      outcome.model ? `model=${outcome.model}` : null,
+      outcome.detail ? `body=${outcome.detail}` : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
     logRender(
       {
         ...ctx,
         event: "render-failed",
-        detail: `${outcome.failure} attempts=${outcome.attempts.length}`,
+        detail: `${outcome.failure} attempts=${outcome.attempts.length}${diag ? ` ${diag}` : ""}`,
       },
       "error",
     );
-    return { id: scene.id, name: scene.name, imageUrl: null, error: outcome.message };
+    return {
+      id: scene.id,
+      name: scene.name,
+      imageUrl: null,
+      error: outcome.message,
+      failure: outcome.failure,
+    };
   }
 
   // After-render checks run on the built-in AI service; skip them when no key for it exists.
@@ -297,9 +313,17 @@ export const generateMurals = createServerFn({ method: "POST" })
     // Explicit opt-in permits sending references to the official public Space.
     // Reuse the caller's HF token; do not rotate tokens to evade ZeroGPU quotas.
     if (data.hfSpaces) {
-      const hf = keys.find(k => k.provider === "huggingface");
+      const hf = keys.find((k) => k.provider === "huggingface");
       // Free Spaces go last-resort-first only when opted in; anonymous allowance when no HF token.
-      keys.unshift(hf ? { ...hf, provider: "hfspace", label: "HF free Spaces" } : { provider: "hfspace", label: "HF free Spaces (anonymous)", key: "" } as (typeof keys)[number]);
+      keys.unshift(
+        hf
+          ? { ...hf, provider: "hfspace", label: "HF free Spaces" }
+          : ({
+              provider: "hfspace",
+              label: "HF free Spaces (anonymous)",
+              key: "",
+            } as (typeof keys)[number]),
+      );
     }
 
     const meter = async <T extends { keyUsed?: string }>(results: T[]): Promise<T[]> => {
