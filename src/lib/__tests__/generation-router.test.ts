@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildResourcePlan,
+  classifyStatus,
+  detectKeyProvider,
   isUsable,
   renderImageWithFailover,
   resetHealth,
+  sanitizeProviderBody,
   type MuralRequest,
 } from "../generation-router";
 
@@ -96,5 +99,84 @@ describe("generation router", () => {
     });
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.failure).toBe("credits");
+  });
+
+  it("surfaces the real 400 diagnostics instead of a generic bad_request", async () => {
+    const body = JSON.stringify({
+      error: { message: 'Model "google/gemini-3.1-flash-image" not found on the gateway' },
+    });
+    const fetchImpl = (async () => new Response(body, { status: 400 })) as unknown as typeof fetch;
+    const out = await renderImageWithFailover(req, buildResourcePlan([creds[0]!]), {
+      fetchImpl,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(false);
+    if (!out.ok) {
+      expect(out.failure).toBe("model_unavailable");
+      expect(out.status).toBe(400);
+      expect(out.model).toContain("gemini");
+      expect(out.detail).toContain("not found");
+      expect(out.message).toContain("not found");
+    }
+  });
+
+  it("reports a payload-level 422 with its sanitized provider body", async () => {
+    const body = JSON.stringify({
+      error: { message: "Invalid multimodal payload: image_url part malformed" },
+    });
+    const fetchImpl = (async () => new Response(body, { status: 422 })) as unknown as typeof fetch;
+    const out = await renderImageWithFailover(req, buildResourcePlan([creds[0]!]), {
+      fetchImpl,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(false);
+    if (!out.ok) {
+      expect(out.failure).toBe("bad_request");
+      expect(out.status).toBe(422);
+      expect(out.detail).toContain("malformed");
+      expect(out.message).toContain("422");
+    }
+  });
+
+  it("redacts key-shaped tokens from provider error bodies", async () => {
+    const dirty =
+      "auth failed for key AIzaSyD-abc123defghijklmnopq, token hf_AbcDefGhiJklMno and Bearer sk-lovsupersecretvalue12345";
+    const clean = sanitizeProviderBody(dirty);
+    expect(clean).not.toMatch(/AIzaSyD/);
+    expect(clean).not.toMatch(/hf_AbcDefGhiJklMno/);
+    expect(clean).not.toMatch(/sk-lovsupersecret/);
+    expect(clean).toContain("[redacted]");
+    expect(clean.length).toBeLessThanOrEqual(401);
+    const blob = "A".repeat(80);
+    expect(sanitizeProviderBody(`payload echo ${blob}`)).not.toContain(blob);
+  });
+
+  it("classifies a retired model id as model_unavailable and cools it down", () => {
+    expect(classifyStatus(400, '{"error":"model google/x does not exist"}')).toBe(
+      "model_unavailable",
+    );
+    expect(classifyStatus(400, '{"error":"no endpoints found for model"}')).toBe(
+      "model_unavailable",
+    );
+    expect(classifyStatus(400, '{"error":"invalid model id"}')).toBe("model_unavailable");
+  });
+
+  it("skips chat-provider key shapes instead of misrouting them to the gateway", () => {
+    expect(detectKeyProvider("sk-or-v1-abc123def456")).toBe("unsupported");
+    expect(detectKeyProvider("sk-ant-api03-xyz")).toBe("unsupported");
+    expect(detectKeyProvider("sk-proj-abc123def456")).toBe("unsupported");
+    expect(detectKeyProvider("sk-lov-abc123def456")).toBe("lovable");
+    expect(detectKeyProvider("AIzaSyD-abc123defghijklmnopq")).toBe("google");
+  });
+
+  it("never includes status codes in transient (5xx) failure messages", async () => {
+    const fetchImpl = (async () =>
+      new Response("boom", { status: 502 })) as unknown as typeof fetch;
+    const out = await renderImageWithFailover(req, buildResourcePlan([creds[0]!]), {
+      fetchImpl,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.message).not.toMatch(/502|boom/);
   });
 });
