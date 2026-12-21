@@ -144,25 +144,46 @@ export function ProposalDialog({
 
   const proposalBlob = () => {
     if (!muralImageUrl) throw new Error("Select a mockup first");
-    return generateProposalPdf({ ...form, notes: notes + paintText, sceneName: sceneName ?? "Selected concept", muralImageUrl, wallImageUrl, artworkImageUrls });
+    return generateProposalPdf({
+      ...form,
+      notes: notes + paintText,
+      sceneName: sceneName ?? "Selected concept",
+      muralImageUrl,
+      wallImageUrl,
+      artworkImageUrls,
+    });
   };
   const handleEmail = async () => {
     if (!muralImageUrl) return;
     setEmailBusy(true);
     try {
       const draft = await pitch({ data: { ...form, notes: notes.slice(0, 2000), muralImageUrl } });
-      setSubject(draft.subject); setEmailBody(draft.body);
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Could not write the email."); }
-    finally { setEmailBusy(false); }
+      setSubject(draft.subject);
+      setEmailBody(draft.body);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not write the email.");
+    } finally {
+      setEmailBusy(false);
+    }
   };
   const handleShare = async () => {
     setBusy(true);
     try {
-      const file = new File([await proposalBlob()], "mural-proposal.pdf", { type: "application/pdf" });
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: subject, text: emailBody });
-      else { downloadBlob(file, file.name); toast.info("PDF downloaded. Attach it to your email draft."); }
-    } catch (err) { if (!(err instanceof DOMException && err.name === "AbortError")) toast.error("Could not share the proposal. Download the PDF instead."); }
-    finally { setBusy(false); }
+      const file = new File([await proposalBlob()], "mural-proposal.pdf", {
+        type: "application/pdf",
+      });
+      if (navigator.canShare?.({ files: [file] }))
+        await navigator.share({ files: [file], title: subject, text: emailBody });
+      else {
+        downloadBlob(file, file.name);
+        toast.info("PDF downloaded. Attach it to your email draft.");
+      }
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError"))
+        toast.error("Could not share the proposal. Download the PDF instead.");
+    } finally {
+      setBusy(false);
+    }
   };
   const handleGenerate = async () => {
     if (!muralImageUrl) {
@@ -289,21 +310,86 @@ export function ProposalDialog({
         <section className="space-y-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-medium">Client pitch email</h3>
-            <Button variant="outline" size="sm" onClick={handleEmail} disabled={emailBusy || !muralImageUrl}><Mail />{emailBusy ? "Writing…" : "Write pitch email"}</Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleEmail}
+              disabled={emailBusy || !muralImageUrl}
+            >
+              <Mail />
+              {emailBusy ? "Writing…" : "Write pitch email"}
+            </Button>
           </div>
           <Label htmlFor="pitch-recipient">Client email</Label>
-          <Input id="pitch-recipient" type="email" value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="Client email address" />
-          {emailBody && <>
-            <Label htmlFor="pitch-subject">Subject</Label><Input id="pitch-subject" value={subject} onChange={e => setSubject(e.target.value)} />
-            <Label htmlFor="pitch-body">Email</Label><Textarea id="pitch-body" rows={8} value={emailBody} onChange={e => setEmailBody(e.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(`${subject}\n\n${emailBody}`); toast.success("Email copied"); } catch { toast.error("Could not copy. Select the email text instead."); } }}><Copy />Copy</Button>
-              <Button variant="outline" size="sm" onClick={() => { window.location.href = mailtoDraft(recipient, subject, emailBody); }}><Mail />Open email</Button>
-              <Button variant="outline" size="sm" onClick={() => downloadBlob(emailDraftBlob(recipient, subject, emailBody), "mural-pitch.eml")}><Download />Save draft</Button>
-              <Button variant="outline" size="sm" disabled={busy} onClick={handleShare}><Share2 />Share with PDF</Button>
-            </div>
-            <p className="text-xs text-muted-foreground">Email drafts do not include attachments. Attach the downloaded PDF; sharing includes it where supported.</p>
-          </>}
+          <Input
+            id="pitch-recipient"
+            type="email"
+            value={recipient}
+            onChange={(e) => setRecipient(e.target.value)}
+            placeholder="Client email address"
+          />
+          {emailBody && (
+            <>
+              <Label htmlFor="pitch-subject">Subject</Label>
+              <Input
+                id="pitch-subject"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+              />
+              <Label htmlFor="pitch-body">Email</Label>
+              <Textarea
+                id="pitch-body"
+                rows={8}
+                value={emailBody}
+                onChange={(e) => setEmailBody(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(`${subject}\n\n${emailBody}`);
+                      toast.success("Email copied");
+                    } catch {
+                      toast.error("Could not copy. Select the email text instead.");
+                    }
+                  }}
+                >
+                  <Copy />
+                  Copy
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    window.location.href = mailtoDraft(recipient, subject, emailBody);
+                  }}
+                >
+                  <Mail />
+                  Open email
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    downloadBlob(emailDraftBlob(recipient, subject, emailBody), "mural-pitch.eml")
+                  }
+                >
+                  <Download />
+                  Save draft
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={handleShare}>
+                  <Share2 />
+                  Share with PDF
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Email drafts do not include attachments. Attach the downloaded PDF; sharing includes
+                it where supported.
+              </p>
+            </>
+          )}
         </section>
         <DialogFooter>
           <button

@@ -73,6 +73,62 @@ export function affineFor(
   return [a, b, c, d, e, f];
 }
 
+/** Shape of a mural panel the UI route hands to the fallback. */
+export interface WarpMural {
+  id: string;
+  imageUrl?: string | null;
+  wallUrl?: string | null;
+  /** Router failure kind (bad_request, auth, credits, model_unavailable, policy, …). */
+  failure?: string;
+  /** Provenance badge shown by MuralTriptych when the panel is locally warped. */
+  source?: string;
+  /** Which artwork slot the panel was rendered from (separate mode). */
+  index?: number;
+}
+
+export type MuralModeLite = "separate" | "combined" | "multiwall";
+
+/**
+ * UI wiring for the full-outage fallback: given the panels returned by the
+ * server, give every failed panel a deterministic on-device estimate instead
+ * of leaving a dead-end slot.
+ *
+ * Rules (mirrored by tests):
+ * - Panels that already have an image, no wall photo, or no failure pass through untouched.
+ * - Policy refusals are NEVER replaced: a content-rule decline is reported, not composited.
+ * - Separate mode warps the artwork from the panel's own slot; combined/multiwall
+ *   warps the first filled artwork.
+ * - Each successful warp carries source "Local Wall Warp" so MuralTriptych
+ *   shows the amber provenance badge.
+ */
+export async function applyLocalWallFallback<T extends WarpMural>(
+  murals: T[],
+  options: {
+    mode: MuralModeLite;
+    /** All artwork slot values (nulls included) — used for slot mapping in separate mode. */
+    artworks: (string | null)[];
+    /** Indices of the filled artwork slots, in upload order (separate mode). */
+    artworkSlots: number[];
+    /** Filled artworks only — used in combined/multiwall mode. */
+    filledArtworks: string[];
+  },
+  /** Injectable for tests; defaults to the real canvas warp. */
+  warp: (wallUrl: string, artworkUrl: string) => Promise<string | null> = localWallWarp,
+): Promise<T[]> {
+  return Promise.all(
+    murals.map(async (m) => {
+      if (m.imageUrl || !m.wallUrl || !m.failure || m.failure === "policy") return m;
+      const art =
+        options.mode === "separate"
+          ? (options.artworks[options.artworkSlots[m.index ?? 0] ?? 0] ?? null)
+          : (options.filledArtworks[0] ?? null);
+      if (!art) return m;
+      const local = await warp(m.wallUrl, art);
+      return local ? { ...m, imageUrl: local, source: "Local Wall Warp" } : m;
+    }),
+  );
+}
+
 const GRID = 8; // subdivisions per axis: small enough to be fast, smooth enough to hide seams
 
 /**
