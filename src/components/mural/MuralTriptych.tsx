@@ -9,6 +9,10 @@ export type Mural = {
   name: string;
   imageUrl: string | null;
   error?: string;
+  /** Router failure kind (bad_request, auth, credits, …) for failed panels. */
+  failure?: string;
+  /** Provenance badge: set when the panel came from the local warp fallback. */
+  source?: string;
   lettering?: LetteringSignal[];
   backdropAdded?: boolean;
   /** Which uploaded wall this mockup was painted on (multi-wall mode). */
@@ -137,6 +141,14 @@ export function MuralTriptych({
             <div className="space-y-2 p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="min-w-0 truncate font-medium">{m.name}</h3>
+                {mural.source ? (
+                  <span
+                    title="AI services could not complete this render, so this is a deterministic on-device perspective warp — a rough placement estimate, not an AI mockup."
+                    className="inline-flex shrink-0 items-center rounded-full bg-amber-500/15 px-2 py-1 text-xs text-amber-600"
+                  >
+                    {mural.source}
+                  </span>
+                ) : null}
                 {isSelected && (
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-1 text-xs text-primary">
                     <Check className="h-3 w-3" />
