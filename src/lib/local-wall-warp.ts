@@ -89,13 +89,35 @@ export interface WarpMural {
 export type MuralModeLite = "separate" | "combined" | "multiwall";
 
 /**
+ * Failure kinds the Local Wall Warp may replace. Only hard request-level and
+ * credential-level rejections qualify (bad request, rejected key, empty
+ * credits) — retrying them right away reproduces the same answer.
+ *
+ * Transient and availability failures (rate_limit, model_unavailable, timeout,
+ * server, network, no_image) are explicitly excluded: their documented UX is
+ * an error message inviting a retry, and the next attempt usually reaches a
+ * real provider render. Compositing a raw artwork paste over those failures
+ * presented a sticker-paste as if it were a mockup.
+ * Safety (policy) refusals are also never replaced.
+ */
+export const FALLBACK_ELIGIBLE_FAILURES: ReadonlySet<string> = new Set([
+  "bad_request",
+  "auth",
+  "credits",
+]);
+
+/**
  * UI wiring for the full-outage fallback: given the panels returned by the
  * server, give every failed panel a deterministic on-device estimate instead
  * of leaving a dead-end slot.
  *
  * Rules (mirrored by tests):
  * - Panels that already have an image, no wall photo, or no failure pass through untouched.
+ * - Only hard request-level / credential-level rejections are replaced
+ *   (bad_request, auth, credits — see FALLBACK_ELIGIBLE_FAILURES).
  * - Policy refusals are NEVER replaced: a content-rule decline is reported, not composited.
+ * - Transient/availability failures (rate_limit, model_unavailable, timeout, server,
+ *   network, no_image) keep their error so the retry path reaches a real provider render.
  * - Separate mode warps the artwork from the panel's own slot; combined/multiwall
  *   warps the first filled artwork.
  * - Each successful warp carries source "Local Wall Warp" so MuralTriptych
@@ -117,7 +139,8 @@ export async function applyLocalWallFallback<T extends WarpMural>(
 ): Promise<T[]> {
   return Promise.all(
     murals.map(async (m) => {
-      if (m.imageUrl || !m.wallUrl || !m.failure || m.failure === "policy") return m;
+      if (m.imageUrl || !m.wallUrl || !m.failure) return m;
+      if (!FALLBACK_ELIGIBLE_FAILURES.has(m.failure)) return m;
       const art =
         options.mode === "separate"
           ? (options.artworks[options.artworkSlots[m.index ?? 0] ?? 0] ?? null)

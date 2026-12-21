@@ -20,43 +20,66 @@ function panel(overrides: Partial<Panel> = {}): Panel {
 }
 
 describe("applyLocalWallFallback — full outage -> Local Wall Warp UI path", () => {
-  it("every remote provider fails (auth, credits, bad_request, model_unavailable): each failed panel gets a locally warped image with the Local Wall Warp provenance", async () => {
+  it("hard request/credential rejections (auth, credits, bad_request): each failed panel gets a locally warped image with the Local Wall Warp provenance", async () => {
     const warp = vi.fn().mockResolvedValue(LOCAL_ESTIMATE);
     const murals = [
       panel({ id: "m-auth", name: "Artwork 1", failure: "auth", index: 0 }),
       panel({ id: "m-credits", name: "Artwork 2", failure: "credits", index: 1 }),
       panel({ id: "m-bad", name: "Artwork 3", failure: "bad_request", index: 2 }),
-      panel({ id: "m-model", name: "Artwork 4", failure: "model_unavailable", index: 3 }),
     ];
-    const artworks = ["data:art-0", "data:art-1", "data:art-2", "data:art-3"];
+    const artworks = ["data:art-0", "data:art-1", "data:art-2"];
     const out = await applyLocalWallFallback(
       murals,
       {
         mode: "separate",
         artworks,
-        artworkSlots: [0, 1, 2, 3],
+        artworkSlots: [0, 1, 2],
         filledArtworks: artworks,
       },
       warp,
     );
 
-    expect(warp).toHaveBeenCalledTimes(4);
+    expect(warp).toHaveBeenCalledTimes(3);
     // Each panel is warped with ITS OWN wall photo and ITS OWN artwork slot.
     expect(warp).toHaveBeenNthCalledWith(1, murals[0]!.wallUrl, "data:art-0");
     expect(warp).toHaveBeenNthCalledWith(2, murals[1]!.wallUrl, "data:art-1");
     expect(warp).toHaveBeenNthCalledWith(3, murals[2]!.wallUrl, "data:art-2");
-    expect(warp).toHaveBeenNthCalledWith(4, murals[3]!.wallUrl, "data:art-3");
     for (const m of out) {
       expect(m.imageUrl).toBe(LOCAL_ESTIMATE);
       expect(m.source).toBe("Local Wall Warp");
     }
     // Failure info is preserved for debugging, not overwritten by the fallback.
-    expect(out.map((m) => m.failure)).toEqual([
-      "auth",
-      "credits",
-      "bad_request",
+    expect(out.map((m) => m.failure)).toEqual(["auth", "credits", "bad_request"]);
+  });
+
+  it("transient/availability failures (model_unavailable, rate_limit, timeout, server, network, no_image) keep their error and are never composited", async () => {
+    const warp = vi.fn().mockResolvedValue(LOCAL_ESTIMATE);
+    const failures = [
       "model_unavailable",
-    ]);
+      "rate_limit",
+      "timeout",
+      "server",
+      "network",
+      "no_image",
+    ] as const;
+    const murals = failures.map((failure, i) => panel({ id: `m-${failure}`, failure, index: i }));
+    const out = await applyLocalWallFallback(
+      murals,
+      {
+        mode: "separate",
+        artworks: failures.map((_, i) => `data:art-${i}`),
+        artworkSlots: failures.map((_, i) => i),
+        filledArtworks: failures.map((_, i) => `data:art-${i}`),
+      },
+      warp,
+    );
+    // The retry path must stay intact: no paste, no badge, failure preserved.
+    expect(warp).not.toHaveBeenCalled();
+    for (let i = 0; i < failures.length; i++) {
+      expect(out[i]!.imageUrl).toBeNull();
+      expect(out[i]!.source).toBeUndefined();
+      expect(out[i]!.failure).toBe(failures[i]);
+    }
   });
 
   it("never replaces a policy refusal with a local composite", async () => {
@@ -103,8 +126,8 @@ describe("applyLocalWallFallback — full outage -> Local Wall Warp UI path", ()
   it("combined / multiwall mode warps the first filled artwork for every failed panel", async () => {
     const warp = vi.fn().mockResolvedValue(LOCAL_ESTIMATE);
     const murals = [
-      panel({ id: "wall-1", name: "Wall 1", failure: "server", index: 0 }),
-      panel({ id: "wall-2", name: "Wall 2", failure: "server", index: 1 }),
+      panel({ id: "wall-1", name: "Wall 1", failure: "bad_request", index: 0 }),
+      panel({ id: "wall-2", name: "Wall 2", failure: "bad_request", index: 1 }),
     ];
     const out = await applyLocalWallFallback(
       murals,

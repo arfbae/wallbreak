@@ -163,6 +163,9 @@ export function MuralTriptych({
                     : "Select to view, save or export this mockup."
                   : "Upload your images above to get started."}
               </p>
+              {mural.source && mural.error ? (
+                <p className="text-xs text-destructive/80">Fallback reason: {mural.error}</p>
+              ) : null}
               {mural.backdropAdded && (
                 <span
                   title="A matching painted backdrop was added."
