@@ -15,12 +15,14 @@ export function createPitchResponse(key: string, messages: ModelMessage[], instr
     instructions,
     messages,
     maxRetries: 0,
-    providerOptions: { openai: {
-      forceReasoning: true,
-      reasoningEffort: "low",
-      reasoningSummary: "auto",
-      store: false,
-      include: ["reasoning.encrypted_content"],
-    } },
+    providerOptions: {
+      openai: {
+        forceReasoning: true,
+        reasoningEffort: "low",
+        reasoningSummary: "auto",
+        store: false,
+        include: ["reasoning.encrypted_content"],
+      },
+    },
   });
 }

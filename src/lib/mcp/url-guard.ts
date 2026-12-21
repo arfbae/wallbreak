@@ -10,7 +10,13 @@ export function isSafeImageUrl(raw: string): boolean {
   if (u.port && u.port !== "443") return false;
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!host.includes(".") && !host.includes(":")) return false;
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  )
+    return false;
   if (host.includes(":")) return false; // reject raw IPv6 literals
   const m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (m) {

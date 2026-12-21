@@ -45,7 +45,7 @@ export function classifyKey(raw: string, context = ""): DetectedProvider {
   return "unknown";
 }
 
-const TOKEN = /cloudinary:\/\/\S+|[A-Za-z0-9_][A-Za-z0-9_:\-]{19,}/g;
+const TOKEN = /cloudinary:\/\/\S+|[A-Za-z0-9_][A-Za-z0-9_:-]{19,}/g;
 
 /** Pull every key-looking token out of pasted text, with its likely service. */
 export function extractKeys(text: string): KeyMatch[] {
