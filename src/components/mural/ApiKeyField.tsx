@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { extractKeys, maskKey, type KeyMatch } from "@/lib/key-extract";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getSavedImageServices } from "@/lib/image-services.functions";
 
 const STORAGE_KEY = "mural.apiKeys";
 const FALLBACK_KEY = "mural.serverFallback";
@@ -20,6 +23,8 @@ interface Props {
 }
 
 export function ApiKeyField({ value, onChange }: Props) {
+  const getServices = useServerFn(getSavedImageServices);
+  const services = useQuery({ queryKey: ["saved-image-services"], queryFn: () => getServices() });
   const [reveal, setReveal] = useState(false);
   const [draft, setDraft] = useState(value.keys.join("\n"));
   const [expanded, setExpanded] = useState(false);
@@ -32,9 +37,14 @@ export function ApiKeyField({ value, onChange }: Props) {
       .map((k) => k.trim())
       .filter(Boolean);
     const next = { ...value, keys };
-    onChange(next);
-    if (keys.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
-    else localStorage.removeItem(STORAGE_KEY);
+    try {
+      if (keys.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
+      else localStorage.removeItem(STORAGE_KEY);
+      onChange(next);
+      toast.success("Browser keys saved. Your server-saved keys are unchanged.");
+    } catch {
+      toast.error("This browser could not save your keys. Your previous saved keys are unchanged.");
+    }
   };
 
   const toggleFallback = () => {
@@ -48,6 +58,18 @@ export function ApiKeyField({ value, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
+      <div className="text-xs text-muted-foreground" aria-live="polite">
+        <p className="font-medium text-foreground">Saved on your account</p>
+        {services.isPending ? <p>Checking saved services…</p> : services.isError ? (
+          <button type="button" onClick={() => void services.refetch()}>Could not check saved services. Try again</button>
+        ) : (
+          <>
+            <p>{services.data?.filter((s) => s.configured && s.mural).map((s) => s.label).join(" · ") || "No mural service keys found"}</p>
+            <p>These keys stay private on the server and are used when Fallback is on. Saved does not mean credits are available.</p>
+            <p>Other saved services: {services.data?.filter((s) => s.configured && !s.mural).map((s) => s.label).join(" · ") || "none"}. Not connected to mural rendering.</p>
+          </>
+        )}
+      </div>
       <div className="flex items-center gap-2">
         <Key className={cn("h-4 w-4 shrink-0", count > 0 ? "text-emerald-400" : "text-white/40")} />
         <div className="flex flex-col leading-tight">
@@ -57,7 +79,7 @@ export function ApiKeyField({ value, onChange }: Props) {
           <span className="text-[10px] text-white/40">
             {count > 0
               ? `${count} user key${count > 1 ? "s" : ""} · tried in order`
-              : "Optional · using server key"}
+              : "No keys in this browser · account keys shown above"}
           </span>
         </div>
         <button
@@ -88,7 +110,7 @@ export function ApiKeyField({ value, onChange }: Props) {
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onBlur={save}
+            aria-label="Keys saved in this browser"
             placeholder={"sk-…\nsk-…\n(one key per line — tried in order, then server key)"}
             rows={3}
             className={cn(
@@ -120,6 +142,10 @@ export function ApiKeyField({ value, onChange }: Props) {
               401/403 → next key → {value.serverFallback ? "server" : "fail"}
             </span>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Browser keys are separate from your account keys. They do not follow you to a different
+            browser or website address. Nothing is saved or removed until you press Save.
+          </p>
           <p className="text-xs text-muted-foreground">
             Every backup must accept your artwork and wall together. Services that cannot use all
             your pictures are skipped. Free allowances are limited, not unlimited. Safety refusals

@@ -183,7 +183,7 @@ const USER_MESSAGE: Record<FailureKind, string> = {
   server: "The image service is temporarily unavailable. Please try again.",
   network: "Could not reach the image service. Please try again.",
   no_image: "The image service did not return a mockup. Please try again.",
-  bad_request: "This request could not be rendered. Try smaller or different images.",
+  bad_request: "The image services rejected this request. Your uploads are unchanged; this is not evidence that your images are too large.",
   policy:
     "The image service declined this request under its content rules. Your images are unchanged; review the artwork and instructions before trying again.",
 };
@@ -635,9 +635,10 @@ export async function renderImageWithFailover(
       }
 
       markFailure(resource.id, lastFailure, now(), retryAfterMs);
-      // A refusal is not an outage. Do not route around safety rules or replay
-      // malformed requests. Ambiguous failures may already have been billed.
-      if (["policy", "bad_request", "timeout", "network", "server"].includes(lastFailure)) {
+      // A definite HTTP rejection has no pending image job: the next adapter
+      // may accept the same complete references. Safety refusals and uncertain
+      // completions still stop, rather than bypassing policy or duplicating jobs.
+      if (["policy", "timeout", "network", "server"].includes(lastFailure)) {
         const message = ["timeout", "network", "server"].includes(lastFailure)
           ? "The image service did not confirm completion. It may still be processing your mockup, so automatic retries stopped to avoid duplicate charges. Your uploads are unchanged."
           : USER_MESSAGE[lastFailure];

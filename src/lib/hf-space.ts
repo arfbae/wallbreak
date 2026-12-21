@@ -42,7 +42,7 @@ export async function callHfSpace(images: string[], prompt: string, token: strin
   if (!Array.isArray(paths) || paths.length !== images.length || paths.some(p => typeof p !== "string")) return new Response("Reference upload incomplete", { status: 400 });
   const call = await fetchImpl(`${HF_SPACE_ORIGIN}/gradio_api/call/infer`, {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" }, signal,
-    body: JSON.stringify({ data: spaceInputs(paths.map((path, i) => ({ path, mime: files[i].mime })), prompt) }),
+    body: JSON.stringify({ data: spaceInputs(paths.map((path, i) => ({ path, mime: files[i].mime })), prompt, space) }),
   });
   if (!call.ok) return call;
   const job = await call.json() as { event_id?: string };
@@ -62,6 +62,9 @@ export async function callHfSpace(images: string[], prompt: string, token: strin
         const event = /^event: (.+)$/m.exec(block)?.[1];
         const text = block.split("\n").filter(l => l.startsWith("data: ")).map(l => l.slice(6)).join("\n");
         if (event === "error") {
+          if (/content[_ -]?policy|safety|moderation|prohibited content/i.test(text)) {
+            return new Response("Content policy refusal", { status: 400 });
+          }
           const status = /quota|daily|zerogpu|gpu.*duration|limit/i.test(text) ? 429 : 400;
           return new Response(status === 429 ? "Free Space allowance or capacity unavailable" : "Space declined the request", { status });
         }

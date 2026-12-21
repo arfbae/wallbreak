@@ -36,6 +36,75 @@ describe("official free Space", () => {
   });
 });
 describe("multiple free Spaces", () => {
+  it("continues to the original built-in renderer after every Space rejects the request", async () => {
+    resetHealth();
+    const origins: string[] = [];
+    const prompt = "complete wall mural instructions preserved across every attempt";
+    const artwork = "data:image/png;base64,QQ==";
+    const wall = "data:image/png;base64,Qg==";
+    const out = await renderImageWithFailover(
+      { artworkDataUrls: [artwork], wallDataUrl: wall, prompt },
+      buildResourcePlan([
+        { provider: "hfspace", label: "free", key: "" },
+        { provider: "lovable", label: "original", key: "synthetic" },
+      ]),
+      { fetchImpl: (async (url, init) => {
+        origins.push(new URL(String(url)).origin);
+        if (String(url).includes("hf.space")) return new Response("Reference upload incomplete", { status: 400 });
+        const body = JSON.parse(String(init?.body));
+        expect(body.messages[0].content).toEqual([
+          { type: "text", text: prompt },
+          { type: "image_url", image_url: { url: artwork } },
+          { type: "image_url", image_url: { url: wall } },
+        ]);
+        return Response.json({ choices: [{ message: { images: [{ image_url: { url: artwork } }] } }] });
+      }) as typeof fetch },
+    );
+    expect(out.ok).toBe(true);
+    expect(origins).toHaveLength(2);
+    expect(origins[1]).toBe("https://ai.gateway.lovable.dev");
+  });
+
+  it("uses each Space's own settings and preserves safety refusals", async () => {
+    const { HF_SPACES } = await import("../hf-space");
+    const fast = HF_SPACES[2]!;
+    const out = await callHfSpace(["data:image/png;base64,QQ=="], "complete prompt", "", (async (url, init) => {
+      if (String(url).endsWith("upload")) return Response.json(["/tmp/art"]);
+      if (String(url).endsWith("/infer")) {
+        const data = JSON.parse(String(init?.body)).data;
+        expect(data[4]).toBe(1);
+        expect(data[5]).toBe(4);
+        expect(data[8]).toBe(false);
+        return Response.json({ event_id: "j" });
+      }
+      return new Response('event: error\ndata: "content policy refusal"\n\n');
+    }) as typeof fetch, fast);
+    expect(out.status).toBe(400);
+    expect(await out.text()).toContain("Content policy");
+  });
+
+  it("tries the next free Space after a definite queue rejection without requeuing the failed Space", async () => {
+    const { HF_SPACES } = await import("../hf-space");
+    resetHealth();
+    const submitted: string[] = [];
+    const out = await renderImageWithFailover(
+      { artworkDataUrls: ["data:image/png;base64,QQ=="], wallDataUrl: null, prompt: "complete wall mural instructions preserved across every attempt" },
+      buildResourcePlan([{ provider: "hfspace", label: "free", key: "" }]),
+      { fetchImpl: (async (url) => {
+        const u = String(url);
+        const origin = new URL(u).origin;
+        if (u.endsWith("upload")) return Response.json(["/tmp/art"]);
+        if (u.endsWith("/infer")) { submitted.push(origin); return Response.json({ event_id: "j" }); }
+        if (u.includes("/infer/")) return new Response(origin === HF_SPACES[0]!.origin
+          ? 'event: error\ndata: "invalid service input"\n\n'
+          : `event: complete\ndata: [[{"image":{"url":"${origin}/gradio_api/file=r.png"}}],0]\n\n`);
+        return new Response(new Uint8Array([1]), { headers: { "content-type": "image/png" } });
+      }) as typeof fetch },
+    );
+    expect(out.ok).toBe(true);
+    expect(submitted).toEqual([HF_SPACES[0]!.origin, HF_SPACES[1]!.origin]);
+  });
+
   it("fails over from a Space out of allowance to the next allowlisted Space", async () => {
     const { HF_SPACES } = await import("../hf-space");
     resetHealth();

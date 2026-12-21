@@ -1,4 +1,11 @@
-# Current request — owner-only app
+# Current request — restore usable generation and saved-key visibility
+
+- [x] Confirm actual failure: the first HF Space returns a definite rejection and prematurely stops every backup.
+- [x] Keep full references on definite-rejection failover; retain safety and uncertain-completion stops; correct per-Space settings.
+- [x] Show server-saved service availability separately from browser keys; remove accidental blur-to-save deletion.
+- [ ] Run regression and owner-browser checks; report any real rendering limitations without claiming a generated result.
+
+# Owner-only app
 
 - [x] Disable public account signups.
 - [x] Gate studio, viewer, all server tools and stored data to the existing owner account.
