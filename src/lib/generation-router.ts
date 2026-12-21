@@ -658,7 +658,7 @@ export async function renderImageWithFailover(
                 const { url, init } = buildProviderRequest(resource, request);
                 return doFetch(url, {
                   ...init,
-                  ...(deps.timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+                  signal: AbortSignal.timeout(timeoutMs),
                 });
               })();
         if (!res.ok) {

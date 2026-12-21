@@ -24,7 +24,6 @@ import {
 import { LibraryPanel } from "@/components/mural/LibraryPanel";
 import { AuthPill } from "@/components/mural/AuthPill";
 import { saveLibraryItem, migrateLocalToCloudIfNeeded } from "@/lib/library";
-import { applyLocalWallFallback } from "@/lib/local-wall-warp";
 import { useAuth } from "@/hooks/use-auth";
 import { expectedMockupCount, type MuralMode } from "@/lib/mural-request";
 
@@ -179,17 +178,9 @@ function MuralStudio() {
         }
         return { ...m, wallUrl: wall };
       });
-      // Last resort: a panel that failed with a request-level or credential
-      // rejection (bad request, no usable key, credits) still gets a labeled
-      // deterministic on-device estimate instead of an empty slot. Safety
-      // (policy) refusals are never replaced by a local composite.
-      const withFallback = await applyLocalWallFallback(murals, {
-        mode: runMode,
-        artworks,
-        artworkSlots,
-        filledArtworks,
-      });
-      return { murals: withFallback };
+      // Only return provider-generated images. Never substitute a local warp
+      // for an AI render; failed panels remain explicit failures.
+      return { murals };
     },
 
     onSuccess: (data, variant) => {

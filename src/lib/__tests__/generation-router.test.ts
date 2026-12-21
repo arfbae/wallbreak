@@ -48,6 +48,20 @@ describe("generation router", () => {
     }
   });
 
+  it("applies the default per-attempt timeout to provider requests", async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetchImpl = (async (_u: string, init: RequestInit) => {
+      signal = init.signal;
+      return ok();
+    }) as typeof fetch;
+    const out = await renderImageWithFailover(req, buildResourcePlan([creds[0]!]), {
+      fetchImpl,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(true);
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("cools down a rate-limited resource and moves on", async () => {
     let n = 0;
     const fetchImpl = (async () =>
