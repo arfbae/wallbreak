@@ -49,13 +49,25 @@ export const PROVIDER_LABEL: Record<ProviderId, string> = {
   hfspace: "Hugging Face free Space",
 };
 
-/** Models per provider, best first. Each accepts several input images. */
+/**
+ * Models per provider, best first. Each accepts several input images.
+ *
+ * Cascade note: the gateway lists image models by display name and retires
+ * API IDs over time, so a dead ID here surfaces as a 400 "model not found".
+ * The router classifies that as `model_unavailable` (30-min cooldown per
+ * model) and moves on; the last entry `google/gemini-2.5-flash-image-preview`
+ * is the long-documented stable gateway image ID and acts as insurance when
+ * the newer IDs are retired. The real provider error body is now surfaced on
+ * the outcome (see `RenderOutcome.detail`) so a stale ID is visible instead of
+ * being masked as a generic `bad_request`.
+ */
 export const PROVIDER_MODELS: Record<ProviderId, readonly string[]> = {
   lovable: [
     "google/gemini-3.1-flash-image",
     "google/gemini-3-pro-image",
     "google/gemini-2.5-flash-image",
     "google/gemini-3.1-flash-lite-image",
+    "google/gemini-2.5-flash-image-preview",
   ],
   google: ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-2.5-flash-image"],
   fal: ["fal-ai/nano-banana-pro/edit", "fal-ai/nano-banana/edit"],
@@ -87,6 +99,12 @@ export function detectKeyProvider(key: string): ProviderId | "unsupported" {
   if (/^hf_\w{10,}$/.test(k)) return "huggingface";
   if (/^fal_/.test(k) || /^[0-9a-f-]{36}:[0-9a-f]{32}$/i.test(k)) return "fal";
   if (/^cloudinary:\/\//i.test(k) || /^CLOUDINARY_URL=/i.test(k)) return "unsupported";
+  // Chat-provider key shapes that can never render a mural. Routing them to
+  // the gateway would only earn a 401 and cool the slot down for 15 minutes;
+  // skipping them keeps a valid key alongside from being wasted on retries.
+  if (/^sk-or-/i.test(k) || /^sk-ant-/i.test(k) || /^sk-(proj|svcacct)-/i.test(k)) {
+    return "unsupported";
+  }
   return "lovable";
 }
 
@@ -106,11 +124,7 @@ export interface Resource {
 }
 
 export type HealthState =
-  | "available"
-  | "rate_limited"
-  | "auth_failure"
-  | "model_unavailable"
-  | "temporarily_unavailable";
+  "available" | "rate_limited" | "auth_failure" | "model_unavailable" | "temporarily_unavailable";
 
 export interface HealthRecord {
   state: HealthState;
@@ -129,6 +143,10 @@ export interface AttemptLog {
   ms: number;
   ok: boolean;
   failure?: FailureKind;
+  /** HTTP status the provider returned, when the attempt got an HTTP answer. */
+  status?: number;
+  /** Sanitized provider error excerpt (secrets stripped, truncated). */
+  detail?: string;
 }
 
 export type RenderOutcome =
@@ -136,9 +154,19 @@ export type RenderOutcome =
   | {
       ok: false;
       failure: FailureKind;
-      /** Message safe to show a user — never raw status codes or provider internals. */
+      /**
+       * Plain-English message. For request rejections (`bad_request`,
+       * `model_unavailable`) it now ends with the real diagnostics — provider,
+       * model, HTTP status and a sanitized provider response excerpt — so a
+       * 400/422 is never masked by a generic line again.
+       */
       message: string;
       attempts: AttemptLog[];
+      /** Diagnostics of the attempt that explains the failure (when any). */
+      status?: number;
+      provider?: string;
+      model?: string;
+      detail?: string;
     };
 
 /**
@@ -183,7 +211,8 @@ const USER_MESSAGE: Record<FailureKind, string> = {
   server: "The image service is temporarily unavailable. Please try again.",
   network: "Could not reach the image service. Please try again.",
   no_image: "The image service did not return a mockup. Please try again.",
-  bad_request: "The image services rejected this request. Your uploads are unchanged; this is not evidence that your images are too large.",
+  bad_request:
+    "The image service rejected this request (see the reason below). Your uploads are unchanged; this is not evidence that your images are too large.",
   policy:
     "The image service declined this request under its content rules. Your images are unchanged; review the artwork and instructions before trying again.",
 };
@@ -281,6 +310,34 @@ export function healthSnapshot(): Record<string, HealthRecord> {
 const OUT_OF_MONEY =
   /exhausted balance|locked|top_?up|pre-?paid|insufficient (credit|balance|funds)|billing|purchase|limit: 0|free_tier|payment required/i;
 
+/**
+ * Key-like token shapes that must never survive into a diagnostic string:
+ * Google (`AIza…`), Hugging Face (`hf_…`), fal (`fal_…`), generic `sk-…` keys,
+ * Authorization headers and long base64 blobs (request payloads echo back in
+ * some error bodies).
+ */
+const SECRET_SHAPES: RegExp[] = [
+  /AIza[\w-]{10,}/g,
+  /hf_[A-Za-z0-9]{8,}/g,
+  /fal_[\w:-]{8,}/g,
+  /sk-[\w-]{8,}/g,
+  /Bearer\s+\S+/gi,
+  /(?:^|\b)Key\s+[\w:-]{8,}/g,
+  /[A-Za-z0-9+/_-]{60,}={0,2}/g,
+];
+
+/**
+ * Make a provider response body safe to surface: strip every secret-shaped
+ * token, collapse whitespace, cap length. This is what turns an opaque
+ * `bad_request` into a diagnosis ("model not found", "modalities not
+ * supported", …) without leaking the credential that was used.
+ */
+export function sanitizeProviderBody(text: string, maxChars = 400): string {
+  let t = (text || "").replace(/\s+/g, " ").trim();
+  for (const re of SECRET_SHAPES) t = t.replace(re, "[redacted]");
+  return t.length > maxChars ? `${t.slice(0, maxChars)}…` : t;
+}
+
 export function classifyStatus(status: number, body = ""): FailureKind {
   // Providers report an empty account in different ways (402, 403 "locked",
   // 429 "limit: 0"). All of them mean the same thing to the user.
@@ -304,7 +361,12 @@ export function classifyStatus(status: number, body = ""): FailureKind {
   if (status >= 500) return "server";
   if (status === 422) return "bad_request";
   if (status === 400) {
-    return /model|not supported|unsupported|unavailable/i.test(body)
+    // A model-level rejection (retired/unknown ID on the gateway) must be
+    // reported as such — with a 30-min cooldown per model — instead of being
+    // bucketed as a generic bad_request that gets retried on every render.
+    return /model|not supported|unsupported|unavailable|not found|does not exist|invalid model|unknown model|no endpoints/i.test(
+      body,
+    )
       ? "model_unavailable"
       : "bad_request";
   }
@@ -561,6 +623,8 @@ export async function renderImageWithFailover(
       let retryAfterMs = 0;
       let failure: FailureKind | null = null;
       let imageUrl: string | null = null;
+      let httpStatus: number | null = null;
+      let providerBody = "";
 
       try {
         const res =
@@ -581,6 +645,8 @@ export async function renderImageWithFailover(
               })();
         if (!res.ok) {
           const text = await res.text().catch(() => "");
+          httpStatus = res.status;
+          providerBody = text;
           failure = classifyStatus(res.status, text);
           if (failure === "rate_limit")
             retryAfterMs = retryAfterDelay(res.headers.get("Retry-After"), now());
@@ -610,6 +676,11 @@ export async function renderImageWithFailover(
         ms: now() - started,
         ok: !failure,
         ...(failure ? { failure } : {}),
+        // Real diagnostics for request rejections and key/quota rejections
+        // (4xx). 5xx bodies add noise, not information — keep those out.
+        ...(failure && httpStatus && httpStatus < 500
+          ? { status: httpStatus, detail: sanitizeProviderBody(providerBody) }
+          : {}),
       };
       attempts.push(log);
       deps.onAttempt?.(log);
@@ -661,7 +732,44 @@ export async function renderImageWithFailover(
   }
 
   const reason = mostTellingFailure([...attempts.map((a) => a.failure), lastFailure]);
-  return { ok: false, failure: reason, message: describeFailure(reason, attempts), attempts };
+  const message = describeFailure(reason, attempts);
+  // Request rejections (400/404/422) now carry their real diagnostics — the
+  // provider, the exact model, the HTTP status and the sanitized provider
+  // response — instead of a generic "bad request" bucket.
+  const diag =
+    reason === "bad_request" || reason === "model_unavailable"
+      ? diagnosticsFor(attempts, reason)
+      : {};
+  return {
+    ok: false,
+    failure: reason,
+    message: diag.detail ? `${message} (${diagnosticLine(diag)})` : message,
+    attempts,
+    ...diag,
+  };
+}
+
+type Diagnostics = {
+  status?: number;
+  provider?: string;
+  model?: string;
+  detail?: string;
+};
+
+/** Prefer the attempt that matches the reported reason, else the last diagnostic one. */
+function diagnosticsFor(attempts: AttemptLog[], reason: FailureKind): Diagnostics {
+  const hit =
+    attempts.find((a) => a.failure === reason && a.detail != null) ??
+    attempts.find((a) => a.failure && a.detail != null);
+  if (!hit) return {};
+  return { status: hit.status, provider: hit.provider, model: hit.model, detail: hit.detail };
+}
+
+/** One short, code-bearing line: "Built-in AI · google/… · HTTP 400: …". */
+function diagnosticLine(diag: Diagnostics): string {
+  const label = PROVIDER_LABEL[diag.provider as ProviderId] ?? diag.provider;
+  const bits = [label, diag.model, diag.status ? `HTTP ${diag.status}` : null].filter(Boolean);
+  return `${bits.join(" · ")}: ${diag.detail ?? ""}`;
 }
 
 const SHORT_REASON: Record<FailureKind, string> = {
