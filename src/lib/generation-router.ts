@@ -124,7 +124,11 @@ export interface Resource {
 }
 
 export type HealthState =
-  "available" | "rate_limited" | "auth_failure" | "model_unavailable" | "temporarily_unavailable";
+  | "available"
+  | "rate_limited"
+  | "auth_failure"
+  | "model_unavailable"
+  | "temporarily_unavailable";
 
 export interface HealthRecord {
   state: HealthState;
@@ -498,21 +502,35 @@ export function buildProviderRequest(
 
 /** Pull the finished image out of each provider's response shape. */
 export function extractImage(provider: ProviderId, data: unknown): string | null {
-  const d = data as Record<string, any> | null;
-  if (!d) return null;
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
   if (provider === "google") {
-    const parts: any[] = d.candidates?.[0]?.content?.parts ?? [];
-    const img = parts.find((p) => p?.inlineData?.data || p?.inline_data?.data);
-    const inline = img?.inlineData ?? img?.inline_data;
-    return inline
+    const candidates = d["candidates"] as
+      | Array<{ content?: { parts?: Array<Record<string, unknown>> } }>
+      | undefined;
+    const parts = candidates?.[0]?.content?.parts ?? [];
+    const img = parts.find((p) => {
+      const inline = (p["inlineData"] ?? p["inline_data"]) as { data?: string } | undefined;
+      return Boolean(inline?.data);
+    });
+    const inline = (img?.["inlineData"] ?? img?.["inline_data"]) as
+      | { mimeType?: string; mime_type?: string; data?: string }
+      | undefined;
+    return inline?.data
       ? `data:${inline.mimeType ?? inline.mime_type ?? "image/png"};base64,${inline.data}`
       : null;
   }
   if (provider === "fal" || provider === "huggingface" || provider === "hfspace") {
-    const url = d.images?.[0]?.url ?? d.image?.url;
+    const images = d["images"] as Array<{ url?: unknown }> | undefined;
+    const single = d["image"] as { url?: unknown } | undefined;
+    const url = images?.[0]?.url ?? single?.url;
     return typeof url === "string" && url ? url : null;
   }
-  return d.choices?.[0]?.message?.images?.[0]?.image_url?.url ?? null;
+  const choices = d["choices"] as
+    | Array<{ message?: { images?: Array<{ image_url?: { url?: unknown } }> } }>
+    | undefined;
+  const url = choices?.[0]?.message?.images?.[0]?.image_url?.url;
+  return typeof url === "string" && url ? url : null;
 }
 
 function buildBody(request: MuralRequest, model: string): string {
