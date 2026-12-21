@@ -65,10 +65,18 @@ export default defineTool({
     }
 
     const { checkServerKeyQuota, recordServerKeyUsage } = await import("@/lib/gen-guard.server");
-    const planned = mode === "combined" ? count : mode === "multiwall" ? (wallUrls?.length ?? 1) : artworkUrls.length;
+    const planned =
+      mode === "combined"
+        ? count
+        : mode === "multiwall"
+          ? (wallUrls?.length ?? 1)
+          : artworkUrls.length;
     const quota = await checkServerKeyQuota(userId);
     if (!quota.allowed || quota.remaining < planned) {
-      return { content: [{ type: "text", text: "Daily mockup limit reached. Try again later." }], isError: true };
+      return {
+        content: [{ type: "text", text: "Daily mockup limit reached. Try again later." }],
+        isError: true,
+      };
     }
 
     const { isSafeImageUrl } = await import("@/lib/mcp/url-guard");

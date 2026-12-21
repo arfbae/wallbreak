@@ -60,13 +60,32 @@ export function ApiKeyField({ value, onChange }: Props) {
     <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
       <div className="text-xs text-muted-foreground" aria-live="polite">
         <p className="font-medium text-foreground">Saved on your account</p>
-        {services.isPending ? <p>Checking saved services…</p> : services.isError ? (
-          <button type="button" onClick={() => void services.refetch()}>Could not check saved services. Try again</button>
+        {services.isPending ? (
+          <p>Checking saved services…</p>
+        ) : services.isError ? (
+          <button type="button" onClick={() => void services.refetch()}>
+            Could not check saved services. Try again
+          </button>
         ) : (
           <>
-            <p>{services.data?.filter((s) => s.configured && s.mural).map((s) => s.label).join(" · ") || "No mural service keys found"}</p>
-            <p>These keys stay private on the server and are used when Fallback is on. Saved does not mean credits are available.</p>
-            <p>Other saved services: {services.data?.filter((s) => s.configured && !s.mural).map((s) => s.label).join(" · ") || "none"}. Not connected to mural rendering.</p>
+            <p>
+              {services.data
+                ?.filter((s) => s.configured && s.mural)
+                .map((s) => s.label)
+                .join(" · ") || "No mural service keys found"}
+            </p>
+            <p>
+              These keys stay private on the server and are used when Fallback is on. Saved does not
+              mean credits are available.
+            </p>
+            <p>
+              Other saved services:{" "}
+              {services.data
+                ?.filter((s) => s.configured && !s.mural)
+                .map((s) => s.label)
+                .join(" · ") || "none"}
+              . Not connected to mural rendering.
+            </p>
           </>
         )}
       </div>
