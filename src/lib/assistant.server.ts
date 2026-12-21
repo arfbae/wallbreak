@@ -1,3 +1,4 @@
+import { isOwner } from "./owner";
 import { createClient } from "@supabase/supabase-js";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
@@ -24,6 +25,8 @@ export async function handleAssistantChat(request: Request): Promise<Response> {
   const userId = claims?.claims?.sub;
   if (authError || typeof userId !== "string")
     return new Response("Sign in again to use the assistant.", { status: 401 });
+  if (!isOwner(userId))
+    return new Response("This studio is private to its owner.", { status: 403 });
   let body: unknown;
   try {
     body = await request.json();

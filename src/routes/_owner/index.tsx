@@ -27,7 +27,7 @@ import { saveLibraryItem, migrateLocalToCloudIfNeeded } from "@/lib/library";
 import { useAuth } from "@/hooks/use-auth";
 import { expectedMockupCount, type MuralMode } from "@/lib/mural-request";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_owner/")({
   head: () => ({
     meta: [
       { title: "Mural Mockup Studio — AI Wall Mural Visualiser" },

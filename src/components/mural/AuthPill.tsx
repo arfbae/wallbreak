@@ -1,10 +1,13 @@
-import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Cloud, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
 export function AuthPill() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   if (!user) {
     return (
@@ -25,7 +28,12 @@ export function AuthPill() {
         {label}
       </span>
       <button
-        onClick={() => supabase.auth.signOut()}
+        onClick={async () => {
+          await queryClient.cancelQueries();
+          queryClient.clear();
+          await supabase.auth.signOut();
+          await navigate({ to: "/auth", replace: true });
+        }}
         className="text-white/40 hover:text-white"
         aria-label="Sign out"
         title="Sign out"

@@ -1,8 +1,9 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast, Toaster } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { isOwner } from "@/lib/owner";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 export const Route = createFileRoute("/auth")({
@@ -26,6 +27,11 @@ export const Route = createFileRoute("/auth")({
   }),
   validateSearch: (s: Record<string, unknown>): { next?: string } =>
     typeof s["next"] === "string" ? { next: s["next"] } : {},
+  ssr: false,
+  beforeLoad: async ({ search }) => {
+    const { data } = await supabase.auth.getUser();
+    if (isOwner(data.user?.id)) throw redirect({ href: oauthReturnPath(search.next) });
+  },
   component: AuthPage,
 });
 
@@ -33,7 +39,6 @@ function AuthPage() {
   const navigate = useNavigate();
   const { next: rawNext } = Route.useSearch();
   const next = oauthReturnPath(rawNext);
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,22 +47,15 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: new URL(next, window.location.origin).href },
-        });
-        if (error) throw error;
-        toast.success("Check your email to confirm, then sign in.");
-        setMode("signin");
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        toast.success("Signed in");
-        if (next !== "/") window.location.assign(next);
-        else navigate({ to: "/" });
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      if (!isOwner(data.user?.id)) {
+        await supabase.auth.signOut();
+        throw new Error("This studio is private to its owner.");
       }
+      toast.success("Signed in");
+      if (next !== "/") window.location.assign(next);
+      else navigate({ to: "/" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Auth failed");
     } finally {
@@ -69,13 +67,19 @@ function AuthPage() {
     setBusy(true);
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: new URL(next, window.location.origin).href,
+        redirect_uri: new URL("/auth", window.location.origin).href,
       });
       if (result.error) {
         toast.error(result.error.message ?? "Google sign-in failed");
         return;
       }
       if (result.redirected) return;
+      const { data } = await supabase.auth.getUser();
+      if (!isOwner(data.user?.id)) {
+        await supabase.auth.signOut();
+        toast.error("This studio is private to its owner.");
+        return;
+      }
       if (next !== "/") window.location.assign(next);
       else navigate({ to: "/" });
     } finally {
@@ -90,11 +94,9 @@ function AuthPage() {
         <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-white/40">
           Cloud Sync · v1.0
         </div>
-        <h1 className="mt-2 font-display text-2xl">
-          {mode === "signin" ? "Sign in" : "Create account"}
-        </h1>
+        <h1 className="mt-2 font-display text-2xl">Sign in</h1>
         <p className="mt-1 text-sm text-white/50">
-          Save your artworks and walls online. Access them from any device.
+          Private studio. Sign in with your existing owner account. Public signups are disabled.
         </p>
 
         <button
@@ -132,16 +134,9 @@ function AuthPage() {
             disabled={busy}
             className="w-full rounded-md bg-[var(--studio-accent)] px-4 py-2.5 text-sm font-medium text-black disabled:opacity-50"
           >
-            {busy ? "…" : mode === "signin" ? "Sign in" : "Sign up"}
+            {busy ? "…" : "Sign in"}
           </button>
         </form>
-
-        <button
-          onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-          className="mt-4 w-full text-center text-xs text-white/50 hover:text-white"
-        >
-          {mode === "signin" ? "Need an account? Sign up" : "Have an account? Sign in"}
-        </button>
 
         <Link
           to="/"

@@ -1,13 +1,19 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { assertOwner } from "@/lib/owner";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+type OAuthDetails = { redirect_url?: string; redirect_to?: string; client?: { name?: string } };
 type OAuthApi = {
   getAuthorizationDetails: (
     id: string,
-  ) => Promise<{ data: any; error: { message: string } | null }>;
-  approveAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
-  denyAuthorization: (id: string) => Promise<{ data: any; error: { message: string } | null }>;
+  ) => Promise<{ data: OAuthDetails | null; error: { message: string } | null }>;
+  approveAuthorization: (
+    id: string,
+  ) => Promise<{ data: OAuthDetails | null; error: { message: string } | null }>;
+  denyAuthorization: (
+    id: string,
+  ) => Promise<{ data: OAuthDetails | null; error: { message: string } | null }>;
 };
 const oauth = () => (supabase.auth as unknown as { oauth: OAuthApi }).oauth;
 
@@ -38,6 +44,7 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
     const { data } = await supabase.auth.getSession();
     const next = location.pathname + location.searchStr;
     if (!data.session) throw redirect({ to: "/auth", search: { next } });
+    assertOwner(data.session.user.id);
   },
   loader: async ({ location }) => {
     const id = new URLSearchParams(location.search).get("authorization_id")!;

@@ -15,6 +15,13 @@
       "when": 1797488112926,
       "tag": "0001_assistant_account_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797828726782,
+      "tag": "0002_owner_only_studio_access",
+      "breakpoints": true
     }
   ]
 }

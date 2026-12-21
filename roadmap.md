@@ -1,3 +1,10 @@
+# Current request — owner-only app
+
+- [x] Disable public account signups.
+- [x] Gate studio, viewer, all server tools and stored data to the existing owner account.
+- [x] Verify owner studio/viewer access, signed-out denial, sign-out and non-owner server denial (120 tests pass; browser checks pass).
+- [ ] Publish the owner-only version; publishing privacy approval was declined.
+
 # Mural Mockup Studio — production readiness roadmap
 
 Working through the audit findings one at a time.

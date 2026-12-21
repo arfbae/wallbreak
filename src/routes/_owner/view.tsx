@@ -36,19 +36,19 @@ function buildVariants(src: string): { srcSet?: string; base: string } {
   }
 }
 
-export const Route = createFileRoute("/view")({
+export const Route = createFileRoute("/_owner/view")({
   validateSearch: (search: Record<string, unknown>): ViewSearch => ({
     src: typeof search.src === "string" ? search.src : undefined,
     name: typeof search.name === "string" ? search.name : undefined,
     kind: typeof search.kind === "string" ? search.kind : undefined,
   }),
-  head: ({ match }) => ({
+  head: () => ({
     meta: [
       { title: "Shared Mockup Viewer — Mural Mockup Studio" },
       {
         name: "description",
         content:
-          "View a shared mural mockup or artwork in a clean, cinematic full-bleed viewer. Read-only, no account required.",
+          "View a shared mural mockup or artwork in a clean, cinematic full-bleed viewer. Owner-only access.",
       },
       { property: "og:title", content: "Shared Mockup Viewer — Mural Mockup Studio" },
       {
@@ -59,9 +59,6 @@ export const Route = createFileRoute("/view")({
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
     ],
-    links: match.search?.src
-      ? [{ rel: "preload", as: "image" as const, href: match.search.src }]
-      : [],
   }),
   component: SharedViewer,
 });
