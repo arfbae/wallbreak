@@ -237,7 +237,7 @@ export function UploadZone({
   const wallCount = wallUrls.filter(Boolean).length;
   const usedArtworks = multiwall ? Math.min(1, filledCount) : filledCount;
   const outputs = expectedMockupCount(mode, filledCount, wallCount, count);
-  const missingWall = multiwall && wallCount === 0;
+  const missingWall = wallCount === 0;
   const blocked = filledCount === 0 || missingWall || isGenerating;
   const visibleArtworks = multiwall ? artworkUrls.slice(0, 1) : artworkUrls;
   const visibleWalls = multiwall ? wallUrls : wallUrls.slice(0, 1);
@@ -287,7 +287,7 @@ export function UploadZone({
                 imageUrl={url}
                 onFile={(d) => onWall(i, d)}
                 onClear={() => onWall(i, null)}
-                stepLabel={multiwall ? `0${i + 2} · Wall ${i + 1}` : "04 · Wall (optional)"}
+                stepLabel={multiwall ? `0${i + 2} · Wall ${i + 1}` : "04 · Wall photo (required)"}
                 title={multiwall ? `Wall ${i + 1}` : "Wall loaded"}
                 placeholderTitle={
                   multiwall ? (i === 0 ? "Add a wall photo" : "+ Add wall") : "Add your wall photo"
@@ -297,7 +297,7 @@ export function UploadZone({
                     ? i === 0
                       ? "required · 1 mockup per wall"
                       : "optional"
-                    : "background for all mockups"
+                    : "required · real wall photo used as the background plate"
                 }
                 libraryKind="wall"
               />
