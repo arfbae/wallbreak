@@ -97,7 +97,7 @@ describe("official free Space", () => {
   });
 });
 describe("multiple free Spaces", () => {
-  it("continues to the original built-in renderer after every Space rejects the request", async () => {
+  it("tries configured API renderers before optional free Spaces", async () => {
     resetHealth();
     const origins: string[] = [];
     const prompt = "complete wall mural instructions preserved across every attempt";
@@ -127,8 +127,49 @@ describe("multiple free Spaces", () => {
       },
     );
     expect(out.ok).toBe(true);
-    expect(origins).toHaveLength(2);
-    expect(origins[1]).toBe("https://ai.gateway.lovable.dev");
+    expect(origins).toEqual(["https://ai.gateway.lovable.dev"]);
+  });
+
+  it("falls back to an opted-in Space after the configured API renderer rejects", async () => {
+    resetHealth();
+    const urls: string[] = [];
+    const out = await renderImageWithFailover(
+      {
+        artworkDataUrls: ["data:image/png;base64,QQ=="],
+        wallDataUrl: "data:image/png;base64,Qg==",
+        prompt: "complete wall mural instructions preserved across every attempt",
+      },
+      buildResourcePlan(
+        [
+          { provider: "hfspace", label: "free", key: "" },
+          { provider: "lovable", label: "original", key: "synthetic" },
+        ],
+        ["test-model"],
+      ),
+      {
+        fetchImpl: (async (url) => {
+          const value = String(url);
+          urls.push(value);
+          if (value.includes("ai.gateway.lovable.dev")) {
+            return new Response("unavailable", { status: 404 });
+          }
+          if (value.endsWith("/upload")) return Response.json(["/tmp/art", "/tmp/wall"]);
+          if (value.endsWith("/infer")) return Response.json({ event_id: "job" });
+          if (value.includes("/infer/")) {
+            const origin = new URL(value).origin;
+            return new Response(
+              `event: complete\ndata: [[{"image":{"url":"${origin}/gradio_api/file=result.png"}}],0]\n\n`,
+            );
+          }
+          return new Response(new Uint8Array([1]), {
+            headers: { "content-type": "image/png" },
+          });
+        }) as typeof fetch,
+      },
+    );
+    expect(out.ok).toBe(true);
+    expect(urls[0]).toContain("ai.gateway.lovable.dev");
+    expect(urls.slice(1).every((url) => url.includes(".hf.space"))).toBe(true);
   });
 
   it("uses each Space's own settings and preserves safety refusals", async () => {

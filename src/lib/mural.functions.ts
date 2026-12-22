@@ -4,6 +4,7 @@ import {
   buildResourcePlan,
   detectKeyProvider,
   renderImageWithFailover,
+  withHfSpaceFallback,
   type ProviderId,
 } from "./generation-router";
 import { classifyRenderedMedium } from "./mural-classifier";
@@ -297,35 +298,22 @@ export const generateMurals = createServerFn({ method: "POST" })
         if (quota.allowed) {
           quotaUserId = userId;
           keys.push(...serverKeys);
-        } else if (keys.length === 0) {
+        } else if (keys.length === 0 && !data.hfSpaces) {
           throw new Error(
             `Daily limit reached (${SERVER_KEY_DAILY_LIMIT} renders / 24h on the shared key). Add your own API key to keep going, or try again later.`,
           );
         }
-      } else if (keys.length === 0) {
+      } else if (keys.length === 0 && !data.hfSpaces) {
         throw new Error("Sign in to use the shared render key, or add your own API key.");
       }
     }
-    if (keys.length === 0) {
+    if (keys.length === 0 && !data.hfSpaces) {
       throw new Error("No API key available. Add your own key or sign in to use the shared key.");
     }
+    const renderKeys = withHfSpaceFallback(keys, data.hfSpaces);
 
     // Explicit opt-in permits sending references to the official public Space.
     // Reuse the caller's HF token; do not rotate tokens to evade ZeroGPU quotas.
-    if (data.hfSpaces) {
-      const hf = keys.find((k) => k.provider === "huggingface");
-      // Free Spaces go last-resort-first only when opted in; anonymous allowance when no HF token.
-      keys.unshift(
-        hf
-          ? { ...hf, provider: "hfspace", label: "HF free Spaces" }
-          : ({
-              provider: "hfspace",
-              label: "HF free Spaces (anonymous)",
-              key: "",
-            } as (typeof keys)[number]),
-      );
-    }
-
     const meter = async <T extends { keyUsed?: string }>(results: T[]): Promise<T[]> => {
       if (!quotaUserId) return results;
       const used = results.filter((r) => r.keyUsed?.startsWith("server")).length;
@@ -424,7 +412,7 @@ export const generateMurals = createServerFn({ method: "POST" })
               [artwork],
               wallUrl,
               data.variant,
-              keys,
+              renderKeys,
               undefined,
               0,
               rule,
@@ -461,7 +449,7 @@ export const generateMurals = createServerFn({ method: "POST" })
               data.artworks,
               wallDataUrl,
               data.variant,
-              keys,
+              renderKeys,
               [data.artworks.length > 1 ? data.compositionPlan : null, VARIATIONS[i]]
                 .filter(Boolean)
                 .join("\n\n"),
@@ -495,7 +483,7 @@ export const generateMurals = createServerFn({ method: "POST" })
             [artworkDataUrl],
             wallDataUrl,
             data.variant,
-            keys,
+            renderKeys,
             undefined,
             0,
             // One artwork per render: give it its own isolation rule so the

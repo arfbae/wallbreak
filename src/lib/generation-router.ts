@@ -394,12 +394,16 @@ export function buildResourcePlan(
   // caller's order), then every credential's second model, and so on — so an
   // empty account fails over to the next service before burning its cascade.
   const plan: Resource[] = [];
+  const orderedCredentials = [
+    ...credentials.filter((c) => c.provider !== "hfspace"),
+    ...credentials.filter((c) => c.provider === "hfspace"),
+  ];
   const depth = Math.max(
     0,
-    ...credentials.map((c) => (models ?? PROVIDER_MODELS[c.provider ?? "lovable"]).length),
+    ...orderedCredentials.map((c) => (models ?? PROVIDER_MODELS[c.provider ?? "lovable"]).length),
   );
   for (let d = 0; d < depth; d++) {
-    for (const credential of credentials) {
+    for (const credential of orderedCredentials) {
       const provider = credential.provider ?? "lovable";
       const model = (models ?? PROVIDER_MODELS[provider])[d];
       if (!model) continue;
@@ -407,6 +411,19 @@ export function buildResourcePlan(
     }
   }
   return plan;
+}
+
+/** Add the opt-in public Spaces only after configured API-key resources. */
+export function withHfSpaceFallback(
+  credentials: Array<Credential & { provider: ProviderId }>,
+  enabled: boolean,
+): Array<Credential & { provider: ProviderId }> {
+  if (!enabled) return credentials;
+  const hf = credentials.find((credential) => credential.provider === "huggingface");
+  const fallback: Credential & { provider: ProviderId } = hf
+    ? { ...hf, provider: "hfspace", label: "HF free Spaces" }
+    : { provider: "hfspace", label: "HF free Spaces (anonymous)", key: "" };
+  return [...credentials, fallback];
 }
 
 // ---------------------------------------------------------------------------
@@ -602,7 +619,7 @@ export async function renderImageWithFailover(
   const maxTransientRetries = deps.safeTransientReplay
     ? Math.min(1, Math.max(0, deps.maxTransientRetries ?? 1))
     : 0;
-  const maxAttempts = Math.min(24, Math.max(1, deps.maxAttempts ?? 12));
+  const maxAttempts = Math.min(24, Math.max(1, deps.maxAttempts ?? 24));
   const maxElapsedMs = Math.max(1, deps.maxElapsedMs ?? 8 * 60_000);
   const renderStarted = now();
 
@@ -669,8 +686,9 @@ export async function renderImageWithFailover(
           httpStatus = res.status;
           providerBody = text;
           failure = classifyStatus(res.status, text);
-          if (failure === "rate_limit")
+          if (failure === "rate_limit") {
             retryAfterMs = retryAfterDelay(res.headers.get("Retry-After"), now());
+          }
         } else {
           const data: unknown = await res.json();
           if (responseRefused(data)) failure = "policy";
@@ -697,10 +715,11 @@ export async function renderImageWithFailover(
         ms: now() - started,
         ok: !failure,
         ...(failure ? { failure } : {}),
-        // Real diagnostics for request rejections and key/quota rejections
-        // (4xx). 5xx bodies add noise, not information — keep those out.
-        ...(failure && httpStatus && httpStatus < 500
-          ? { status: httpStatus, detail: sanitizeProviderBody(providerBody) }
+        ...(failure && httpStatus
+          ? {
+              status: httpStatus,
+              ...(httpStatus < 500 ? { detail: sanitizeProviderBody(providerBody) } : {}),
+            }
           : {}),
       };
       attempts.push(log);
@@ -734,7 +753,14 @@ export async function renderImageWithFailover(
         const message = ["timeout", "network", "server"].includes(lastFailure)
           ? "The image service did not confirm completion. It may still be processing your mockup, so automatic retries stopped to avoid duplicate charges. Your uploads are unchanged."
           : USER_MESSAGE[lastFailure];
-        return { ok: false, failure: lastFailure, message, attempts };
+        const diagnostics = diagnosticsFor(attempts, lastFailure);
+        return {
+          ok: false,
+          failure: lastFailure,
+          message: appendDiagnostic(message, diagnostics),
+          attempts,
+          ...diagnostics,
+        };
       }
       if (lastFailure === "auth" || lastFailure === "credits") {
         // A rejected or empty account fails for every model on it — skip them.
@@ -753,18 +779,11 @@ export async function renderImageWithFailover(
   }
 
   const reason = mostTellingFailure([...attempts.map((a) => a.failure), lastFailure]);
-  const message = describeFailure(reason, attempts);
-  // Request rejections (400/404/422) now carry their real diagnostics — the
-  // provider, the exact model, the HTTP status and the sanitized provider
-  // response — instead of a generic "bad request" bucket.
-  const diag =
-    reason === "bad_request" || reason === "model_unavailable"
-      ? diagnosticsFor(attempts, reason)
-      : {};
+  const diag = diagnosticsFor(attempts, reason);
   return {
     ok: false,
     failure: reason,
-    message: diag.detail ? `${message} (${diagnosticLine(diag)})` : message,
+    message: appendDiagnostic(describeFailure(reason, attempts), diag),
     attempts,
     ...diag,
   };
@@ -779,9 +798,7 @@ type Diagnostics = {
 
 /** Prefer the attempt that matches the reported reason, else the last diagnostic one. */
 function diagnosticsFor(attempts: AttemptLog[], reason: FailureKind): Diagnostics {
-  const hit =
-    attempts.find((a) => a.failure === reason && a.detail != null) ??
-    attempts.find((a) => a.failure && a.detail != null);
+  const hit = attempts.find((a) => a.failure === reason) ?? attempts.find((a) => a.failure);
   if (!hit) return {};
   return { status: hit.status, provider: hit.provider, model: hit.model, detail: hit.detail };
 }
@@ -790,7 +807,13 @@ function diagnosticsFor(attempts: AttemptLog[], reason: FailureKind): Diagnostic
 function diagnosticLine(diag: Diagnostics): string {
   const label = PROVIDER_LABEL[diag.provider as ProviderId] ?? diag.provider;
   const bits = [label, diag.model, diag.status ? `HTTP ${diag.status}` : null].filter(Boolean);
-  return `${bits.join(" · ")}: ${diag.detail ?? ""}`;
+  const context = bits.join(" · ");
+  return diag.detail ? `${context}: ${diag.detail}` : context;
+}
+
+function appendDiagnostic(message: string, diag: Diagnostics): string {
+  const line = diagnosticLine(diag);
+  return line ? `${message} (${line})` : message;
 }
 
 const SHORT_REASON: Record<FailureKind, string> = {

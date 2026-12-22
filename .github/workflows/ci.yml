@@ -8,7 +8,7 @@ on:
 
 jobs:
   verify:
-    name: Lint + mural prompt regression tests
+    name: Lint + mural prompt regression tests + production build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,3 +28,7 @@ jobs:
       # medium/style validation logic regresses.
       - name: Mural prompt + medium regression tests
         run: bun run test
+
+      # Validate the deployable application bundle on the same runner as CI.
+      - name: Production build
+        run: bun run build
