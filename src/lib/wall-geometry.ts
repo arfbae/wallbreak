@@ -32,8 +32,10 @@ export const WALL_PROMPT =
   '{"surface":"short description","quad":{"tl":{"x":0,"y":0},"tr":{"x":1,"y":0},"br":{"x":1,"y":1},"bl":{"x":0,"y":1}},' +
   '"occluders":[{"x":0,"y":0,"w":0.1,"h":0.1,"label":"pole"}],"confidence":0-1}';
 
+// Geometry coordinates are measurements, not values to clamp. Clamping an
+// out-of-frame point can turn a bad model response into a plausible-looking quad.
 const c01 = (n: unknown): number | null =>
-  typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
 
 function pt(v: unknown): Pt | null {
   if (!v || typeof v !== "object") return null;
@@ -75,6 +77,21 @@ export function parseWallGeometry(text: string | null | undefined): WallGeometry
   // big enough to hold a mural.
   if (tl.x >= tr.x || bl.x >= br.x || tl.y >= bl.y || tr.y >= br.y) return null;
   if (area(quad) < 0.04) return null;
+  // A valid wall plane must be convex; monotonic corner ordering alone still
+  // admits concave/self-crossing shapes that produce unstable projection.
+  const points = [tl, tr, br, bl];
+  const turns = points.map((p, i) => {
+    const next = points[(i + 1) % 4]!;
+    const after = points[(i + 2) % 4]!;
+    return (next.x - p.x) * (after.y - next.y) - (next.y - p.y) * (after.x - next.x);
+  });
+  if (turns.some((v) => Math.abs(v) < 1e-6) || !(turns.every((v) => v > 0) || turns.every((v) => v < 0))) {
+    return null;
+  }
+  const confidence = c01(o.confidence);
+  // Low-confidence coordinates should fall back to the conservative prompt,
+  // not be promoted to hard projection coordinates.
+  if (confidence === null || confidence < 0.45) return null;
   const occluders: Box[] = Array.isArray(o.occluders)
     ? (o.occluders as unknown[]).flatMap((b) => {
         const r = (b ?? {}) as Record<string, unknown>;
@@ -82,15 +99,16 @@ export function parseWallGeometry(text: string | null | undefined): WallGeometry
         const y = c01(r.y);
         const w = c01(r.w);
         const h = c01(r.h);
-        if (x === null || y === null || !w || !h) return [];
-        return [{ x, y, w, h, label: typeof r.label === "string" ? r.label : "object" }];
+        if (x === null || y === null || w === null || h === null || w <= 0 || h <= 0) return [];
+        if (x + w > 1 || y + h > 1) return [];
+        return [{ x, y, w, h, label: typeof r.label === "string" ? r.label.slice(0, 60) : "object" }];
       })
     : [];
   return {
     surface: typeof o.surface === "string" ? o.surface : "wall",
     quad,
     occluders,
-    confidence: c01(o.confidence) ?? 0,
+    confidence,
   };
 }
 
