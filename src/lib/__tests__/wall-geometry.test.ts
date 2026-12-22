@@ -39,7 +39,10 @@ describe("wall projection mapping", () => {
     expect(parseWallGeometry(concave)).toBeNull();
   });
   it("drops occluder boxes that extend beyond the image", () => {
-    const withBadOccluder = reply.replace('"x":0.5,"y":0,"w":0.02,"h":1', '"x":0.95,"y":0,"w":0.2,"h":1');
+    const withBadOccluder = reply.replace(
+      '"x":0.5,"y":0,"w":0.02,"h":1',
+      '"x":0.95,"y":0,"w":0.2,"h":1',
+    );
     expect(parseWallGeometry(withBadOccluder)?.occluders).toEqual([]);
   });
   it("keeps the solved mural quad inside the wall quad", () => {
