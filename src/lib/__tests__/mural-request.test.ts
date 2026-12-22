@@ -57,7 +57,7 @@ describe("existing modes keep a single wall", () => {
   });
 
   it("combined mode requires its real wall photo", () => {
-    expect(
+    expect(() =>
       normalizeMuralRequest({ mode: "combined", artworkDataUrls: [img("a"), img("b")] }),
     ).toThrow("Add a wall photo before rendering");
   });
@@ -78,7 +78,7 @@ describe("existing modes keep a single wall", () => {
 
   it("rejects a single image over 8 MB", () => {
     const big = `data:image/png;base64,${"A".repeat(Math.ceil((9 * 1024 * 1024 * 4) / 3))}`;
-    expect(() => normalizeMuralRequest({ artworkDataUrls: [big] })).toThrow("under 8 MB");
+    expect(() => normalizeMuralRequest({ artworkDataUrls: [big], wallDataUrl: img("wall") })).toThrow("under 8 MB");
   });
 
   it("rejects images over 20 MB in total", () => {
