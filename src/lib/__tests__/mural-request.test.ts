@@ -57,9 +57,9 @@ describe("existing modes keep a single wall", () => {
   });
 
   it("combined mode requires its real wall photo", () => {
-    expect(() => normalizeMuralRequest({ mode: "combined", artworkDataUrls: [img("a"), img("b")] })).toThrow(
-      "Add a wall photo before rendering",
-    );
+    expect(
+      normalizeMuralRequest({ mode: "combined", artworkDataUrls: [img("a"), img("b")] }),
+    ).toThrow("Add a wall photo before rendering");
   });
 
   it("separate mode ignores extra wall boxes", () => {
