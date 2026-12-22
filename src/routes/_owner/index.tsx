@@ -142,8 +142,8 @@ function MuralStudio() {
   const mutation = useMutation({
     mutationFn: async (variant: "base" | "retry") => {
       if (filledArtworks.length === 0) throw new Error("Add an artwork before rendering.");
-      if (mode === "multiwall" && filledWalls.length === 0) {
-        throw new Error("Add at least one wall photo to put your artwork on several walls.");
+      if (filledWalls.length === 0) {
+        throw new Error("Add a wall photo before rendering. Wall photos are required for every mural mockup.");
       }
       const runMode = mode;
       const wallSlots = walls.flatMap((w, i) => (w ? [i] : []));
