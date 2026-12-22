@@ -124,7 +124,11 @@ export interface Resource {
 }
 
 export type HealthState =
-  "available" | "rate_limited" | "auth_failure" | "model_unavailable" | "temporarily_unavailable";
+  | "available"
+  | "rate_limited"
+  | "auth_failure"
+  | "model_unavailable"
+  | "temporarily_unavailable";
 
 export interface HealthRecord {
   state: HealthState;
@@ -519,14 +523,16 @@ export function extractImage(provider: ProviderId, data: unknown): string | null
   const d = data as Record<string, unknown>;
   if (provider === "google") {
     const candidates = d["candidates"] as
-      Array<{ content?: { parts?: Array<Record<string, unknown>> } }> | undefined;
+      | Array<{ content?: { parts?: Array<Record<string, unknown>> } }>
+      | undefined;
     // Gemini may return a text-only candidate before an image-bearing one.
     // Search every candidate so a valid image is not discarded just because
     // the first candidate contains explanatory text only.
     for (const candidate of candidates ?? []) {
       for (const part of candidate.content?.parts ?? []) {
         const inline = (part["inlineData"] ?? part["inline_data"]) as
-          { mimeType?: string; mime_type?: string; data?: string } | undefined;
+          | { mimeType?: string; mime_type?: string; data?: string }
+          | undefined;
         if (inline?.data) {
           return `data:${inline.mimeType ?? inline.mime_type ?? "image/png"};base64,${inline.data}`;
         }
@@ -541,7 +547,8 @@ export function extractImage(provider: ProviderId, data: unknown): string | null
     return typeof url === "string" && url ? url : null;
   }
   const choices = d["choices"] as
-    Array<{ message?: { images?: Array<{ image_url?: { url?: unknown } }> } }> | undefined;
+    | Array<{ message?: { images?: Array<{ image_url?: { url?: unknown } }> } }>
+    | undefined;
   const url = choices?.[0]?.message?.images?.[0]?.image_url?.url;
   return typeof url === "string" && url ? url : null;
 }
@@ -679,8 +686,9 @@ export async function renderImageWithFailover(
           httpStatus = res.status;
           providerBody = text;
           failure = classifyStatus(res.status, text);
-          if (failure === "rate_limit")
+          if (failure === "rate_limit") {
             retryAfterMs = retryAfterDelay(res.headers.get("Retry-After"), now());
+          }
         } else {
           const data: unknown = await res.json();
           if (responseRefused(data)) failure = "policy";
