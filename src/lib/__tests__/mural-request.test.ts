@@ -26,7 +26,7 @@ describe("one artwork on several walls", () => {
   it("refuses to render without a wall photo", () => {
     expect(() =>
       normalizeMuralRequest({ mode: "multiwall", artworkDataUrls: [img("a")], wallDataUrls: [] }),
-    ).toThrow("Add at least one wall photo");
+    ).toThrow("Add a wall photo before rendering");
   });
 
   it("skips empty wall boxes", () => {
@@ -50,6 +50,18 @@ describe("one artwork on several walls", () => {
 });
 
 describe("existing modes keep a single wall", () => {
+  it("separate mode requires its real wall photo", () => {
+    expect(() => normalizeMuralRequest({ mode: "separate", artworkDataUrls: [img("a")] })).toThrow(
+      "Add a wall photo before rendering",
+    );
+  });
+
+  it("combined mode requires its real wall photo", () => {
+    expect(() => normalizeMuralRequest({ mode: "combined", artworkDataUrls: [img("a"), img("b")] })).toThrow(
+      "Add a wall photo before rendering",
+    );
+  });
+
   it("separate mode ignores extra wall boxes", () => {
     const r = normalizeMuralRequest({
       mode: "separate",
