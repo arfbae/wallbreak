@@ -8,6 +8,7 @@ import {
   renderImageWithFailover,
   resetHealth,
   sanitizeProviderBody,
+  withHfSpaceFallback,
   type MuralRequest,
 } from "../generation-router";
 
@@ -66,6 +67,40 @@ describe("generation router", () => {
     }
   });
 
+  it("uses every distinct credential up to the default attempt ceiling", async () => {
+    const credentials = Array.from({ length: 18 }, (_, i) => ({
+      key: `key-${i}`,
+      label: `key ${i + 1}`,
+    }));
+    let calls = 0;
+    const out = await renderImageWithFailover(req, buildResourcePlan(credentials), {
+      fetchImpl: (async () => {
+        calls++;
+        return new Response("unauthorized", { status: 401 });
+      }) as typeof fetch,
+      sleep: noSleep,
+    });
+    expect(calls).toBe(18);
+    expect(out.attempts).toHaveLength(18);
+  });
+
+  it("adds opted-in free Spaces after API resources, including with no API keys", () => {
+    const keys = [
+      { key: "google-key", label: "Google", provider: "google" as const },
+      { key: "hf-key", label: "Hugging Face", provider: "huggingface" as const },
+    ];
+    const plan = buildResourcePlan(withHfSpaceFallback(keys, true), ["model"]);
+    expect(plan.map((resource) => resource.provider)).toEqual(["google", "huggingface", "hfspace"]);
+
+    const anonymousPlan = buildResourcePlan(withHfSpaceFallback([], true), ["model"]);
+    expect(anonymousPlan).toHaveLength(1);
+    expect(anonymousPlan[0]).toMatchObject({
+      provider: "hfspace",
+      credential: { key: "", label: "HF free Spaces (anonymous)" },
+    });
+    expect(withHfSpaceFallback(keys, false)).toBe(keys);
+  });
+
   it("applies the default per-attempt timeout to provider requests", async () => {
     let signal: AbortSignal | null | undefined;
     const fetchImpl = (async (_u: string, init: RequestInit) => {
@@ -91,13 +126,17 @@ describe("generation router", () => {
   });
 
   it("returns a safe message when everything fails", async () => {
-    const fetchImpl = (async () => new Response("", { status: 503 })) as typeof fetch;
+    const fetchImpl = (async () =>
+      new Response("upstream internal diagnostic", { status: 503 })) as typeof fetch;
     const out = await renderImageWithFailover(req, buildResourcePlan(creds, ["m"]), {
       fetchImpl,
       sleep: noSleep,
     });
     expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.message).not.toMatch(/503/);
+    if (!out.ok) {
+      expect(out.message).toMatch(/Built-in AI.*HTTP 503/);
+      expect(out.message).not.toContain("upstream internal diagnostic");
+    }
   });
 
   it("refuses an incomplete mural request", async () => {
@@ -201,7 +240,7 @@ describe("generation router", () => {
     expect(detectKeyProvider("AIzaSyD-abc123defghijklmnopq")).toBe("google");
   });
 
-  it("never includes status codes in transient (5xx) failure messages", async () => {
+  it("includes safe provider diagnostics for transient failures", async () => {
     const fetchImpl = (async () =>
       new Response("boom", { status: 502 })) as unknown as typeof fetch;
     const out = await renderImageWithFailover(req, buildResourcePlan([creds[0]!]), {
@@ -209,6 +248,12 @@ describe("generation router", () => {
       sleep: noSleep,
     });
     expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.message).not.toMatch(/502|boom/);
+    if (!out.ok) {
+      expect(out.message).not.toMatch(/boom/);
+      expect(out.provider).toBe("lovable");
+      expect(out.model).toBeTruthy();
+      expect(out.status).toBe(502);
+      expect(out.message).toMatch(/Built-in AI.*HTTP 502/);
+    }
   });
 });
