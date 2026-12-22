@@ -651,7 +651,12 @@ export async function renderImageWithFailover(
     };
   }
 
+  // Spend guard: pin one render to the first configured provider. Never move a
+  // paid request to another billing account without the user starting a new render.
+  const selectedProvider = plan[0]?.provider;
+
   for (const resource of plan) {
+    if (resource.provider !== selectedProvider) break;
     if (attempts.length >= maxAttempts || now() - renderStarted >= maxElapsedMs) break;
     if (!isUsable(resource.id, now())) continue;
 
@@ -763,18 +768,23 @@ export async function renderImageWithFailover(
         };
       }
       if (lastFailure === "auth" || lastFailure === "credits") {
-        // A rejected or empty account fails for every model on it — skip them.
+        // A rejected or empty account fails for every model on it. Stop here:
+        // do not silently spend against a second provider or credential.
         for (const other of plan) {
-          if (
-            other.id !== resource.id &&
-            other.provider === resource.provider &&
-            other.credential.label === resource.credential.label
-          ) {
+          if (other.provider === resource.provider && other.credential.label === resource.credential.label) {
             markFailure(other.id, lastFailure, now());
           }
         }
+        const diagnostics = diagnosticsFor(attempts, lastFailure);
+        return {
+          ok: false,
+          failure: lastFailure,
+          message: appendDiagnostic(USER_MESSAGE[lastFailure], diagnostics),
+          attempts,
+          ...diagnostics,
+        };
       }
-      break; // fail over to the next compatible resource
+      break; // try another model only within the selected provider
     }
   }
 
