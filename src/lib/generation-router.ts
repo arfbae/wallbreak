@@ -508,17 +508,20 @@ export function extractImage(provider: ProviderId, data: unknown): string | null
     const candidates = d["candidates"] as
       | Array<{ content?: { parts?: Array<Record<string, unknown>> } }>
       | undefined;
-    const parts = candidates?.[0]?.content?.parts ?? [];
-    const img = parts.find((p) => {
-      const inline = (p["inlineData"] ?? p["inline_data"]) as { data?: string } | undefined;
-      return Boolean(inline?.data);
-    });
-    const inline = (img?.["inlineData"] ?? img?.["inline_data"]) as
-      | { mimeType?: string; mime_type?: string; data?: string }
-      | undefined;
-    return inline?.data
-      ? `data:${inline.mimeType ?? inline.mime_type ?? "image/png"};base64,${inline.data}`
-      : null;
+    // Gemini may return a text-only candidate before an image-bearing one.
+    // Search every candidate so a valid image is not discarded just because
+    // the first candidate contains explanatory text only.
+    for (const candidate of candidates ?? []) {
+      for (const part of candidate.content?.parts ?? []) {
+        const inline = (part["inlineData"] ?? part["inline_data"]) as
+          | { mimeType?: string; mime_type?: string; data?: string }
+          | undefined;
+        if (inline?.data) {
+          return `data:${inline.mimeType ?? inline.mime_type ?? "image/png"};base64,${inline.data}`;
+        }
+      }
+    }
+    return null;
   }
   if (provider === "fal" || provider === "huggingface" || provider === "hfspace") {
     const images = d["images"] as Array<{ url?: unknown }> | undefined;

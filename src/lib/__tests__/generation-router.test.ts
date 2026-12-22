@@ -3,6 +3,7 @@ import {
   buildResourcePlan,
   classifyStatus,
   detectKeyProvider,
+  extractImage,
   isUsable,
   renderImageWithFailover,
   resetHealth,
@@ -28,6 +29,23 @@ const noSleep = async () => {};
 
 describe("generation router", () => {
   beforeEach(() => resetHealth());
+
+  it("extracts a Gemini image from a later candidate when the first is text-only", () => {
+    const image = extractImage("google", {
+      candidates: [
+        { content: { parts: [{ text: "A textual response." }] } },
+        {
+          content: {
+            parts: [
+              { text: "The rendered mural." },
+              { inlineData: { mimeType: "image/webp", data: "c2FtcGxl" } },
+            ],
+          },
+        },
+      ],
+    });
+    expect(image).toBe("data:image/webp;base64,c2FtcGxl");
+  });
 
   it("fails over to the next credential on 401 and resends the full request", async () => {
     const bodies: string[] = [];
