@@ -71,7 +71,9 @@ export function normalizeMuralRequest(input: RawMuralRequest | null | undefined)
   let walls = (rawWalls as string[]).slice(0, mode === "multiwall" ? MAX_WALLS : 1);
   if (mode !== "multiwall") walls = walls.slice(0, 1);
   if (walls.length === 0) {
-    throw new Error("Add a wall photo before rendering. Wall photos are required for every mural mockup.");
+    throw new Error(
+      "Add a wall photo before rendering. Wall photos are required for every mural mockup.",
+    );
   }
 
   let total = 0;
