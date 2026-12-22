@@ -21,7 +21,7 @@ export type RawMuralRequest = {
 
 export type MuralRequest = {
   artworks: string[];
-  /** Separate/combined: 0 or 1 wall. Multi-wall: 1–3 walls, one mockup each. */
+  /** Separate/combined: exactly 1 wall. Multi-wall: 1–3 walls, one mockup each. */
   walls: string[];
   variant: "base" | "retry";
   apiKeys: string[];
@@ -69,10 +69,12 @@ export function normalizeMuralRequest(input: RawMuralRequest | null | undefined)
     throw new Error("One of your wall photos isn't a supported image. Use PNG, JPG or WEBP.");
   }
   let walls = (rawWalls as string[]).slice(0, mode === "multiwall" ? MAX_WALLS : 1);
-  if (mode === "multiwall" && walls.length === 0) {
-    throw new Error("Add at least one wall photo to put your artwork on several walls.");
-  }
   if (mode !== "multiwall") walls = walls.slice(0, 1);
+  if (walls.length === 0) {
+    throw new Error(
+      "Add a wall photo before rendering. Wall photos are required for every mural mockup.",
+    );
+  }
 
   let total = 0;
   for (const img of [...artworks, ...walls]) {

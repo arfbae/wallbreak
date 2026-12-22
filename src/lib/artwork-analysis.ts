@@ -67,7 +67,7 @@ const KINDS: ArtworkSourceKind[] = [
 ];
 
 function clamp01(n: unknown): number | null {
-  return typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
 }
 
 function parseBBox(value: unknown): BBox | null {
@@ -100,12 +100,14 @@ export function parseArtworkAnalysis(text: string | null | undefined): ArtworkAn
     typeof o.kind === "string" && (KINDS as string[]).includes(o.kind)
       ? (o.kind as ArtworkSourceKind)
       : "unclear";
-  const bbox = parseBBox(o.bbox);
+  const confidence = clamp01(o.confidence) ?? 0;
+  // Only use crop coordinates when the vision model is reasonably certain.
+  // A guessed box can permanently remove lettering or character details.
+  const bbox = confidence >= 0.5 ? parseBBox(o.bbox) : null;
   const subject = typeof o.subject === "string" && o.subject.trim() ? o.subject.trim() : "";
   const discard = Array.isArray(o.discard)
     ? o.discard.filter((d): d is string => typeof d === "string" && d.trim().length > 0)
     : [];
-  const confidence = clamp01(o.confidence) ?? 0;
 
   // A tight crop or a non-clean source always implies the surroundings go.
   const cropped = bbox ? bbox.w < 0.98 || bbox.h < 0.98 : false;
