@@ -143,7 +143,9 @@ function MuralStudio() {
     mutationFn: async (variant: "base" | "retry") => {
       if (filledArtworks.length === 0) throw new Error("Add an artwork before rendering.");
       if (filledWalls.length === 0) {
-        throw new Error("Add a wall photo before rendering. Wall photos are required for every mural mockup.");
+        throw new Error(
+          "Add a wall photo before rendering. Wall photos are required for every mural mockup.",
+        );
       }
       const runMode = mode;
       const wallSlots = walls.flatMap((w, i) => (w ? [i] : []));
