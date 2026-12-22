@@ -85,7 +85,10 @@ export function parseWallGeometry(text: string | null | undefined): WallGeometry
     const after = points[(i + 2) % 4]!;
     return (next.x - p.x) * (after.y - next.y) - (next.y - p.y) * (after.x - next.x);
   });
-  if (turns.some((v) => Math.abs(v) < 1e-6) || !(turns.every((v) => v > 0) || turns.every((v) => v < 0))) {
+  if (
+    turns.some((v) => Math.abs(v) < 1e-6) ||
+    !(turns.every((v) => v > 0) || turns.every((v) => v < 0))
+  ) {
     return null;
   }
   const confidence = c01(o.confidence);
@@ -101,7 +104,9 @@ export function parseWallGeometry(text: string | null | undefined): WallGeometry
         const h = c01(r.h);
         if (x === null || y === null || w === null || h === null || w <= 0 || h <= 0) return [];
         if (x + w > 1 || y + h > 1) return [];
-        return [{ x, y, w, h, label: typeof r.label === "string" ? r.label.slice(0, 60) : "object" }];
+        return [
+          { x, y, w, h, label: typeof r.label === "string" ? r.label.slice(0, 60) : "object" },
+        ];
       })
     : [];
   return {
