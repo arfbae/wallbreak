@@ -108,7 +108,8 @@ export function parseArtworkAnalysis(text: string | null | undefined): ArtworkAn
   const discard = Array.isArray(o.discard)
     ? o.discard.filter((d): d is string => typeof d === "string" && d.trim().length > 0)
     : [];
-\n  // A tight crop or a non-clean source always implies the surroundings go.
+
+  // A tight crop or a non-clean source always implies the surroundings go.
   const cropped = bbox ? bbox.w < 0.98 || bbox.h < 0.98 : false;
   const removeBackground =
     o.removeBackground === true || kind !== "clean-artwork" || cropped || discard.length > 0;
