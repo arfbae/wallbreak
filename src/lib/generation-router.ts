@@ -771,7 +771,10 @@ export async function renderImageWithFailover(
         // A rejected or empty account fails for every model on it. Stop here:
         // do not silently spend against a second provider or credential.
         for (const other of plan) {
-          if (other.provider === resource.provider && other.credential.label === resource.credential.label) {
+          if (
+            other.provider === resource.provider &&
+            other.credential.label === resource.credential.label
+          ) {
             markFailure(other.id, lastFailure, now());
           }
         }
