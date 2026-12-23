@@ -95,7 +95,6 @@ describe("existing modes keep a single wall", () => {
   });
 });
 
-
 describe("optional analysis", () => {
   it("defaults analysis to off for ordinary render requests", () => {
     const r = normalizeMuralRequest({
