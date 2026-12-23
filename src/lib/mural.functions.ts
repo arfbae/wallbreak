@@ -93,6 +93,7 @@ async function generateOne(
   isolationRule?: string,
   projection?: { rule: string; geometry: WallGeometry | null },
   attempt = 0,
+  analysisEnabled = false,
 ): Promise<{
   id: Scene["id"];
   name: string;
@@ -181,7 +182,7 @@ async function generateOne(
   }
 
   // After-render checks run on the built-in AI service; skip them when no key for it exists.
-  const checkKey = keys.find((k) => k.provider === "lovable")?.key ?? null;
+  const checkKey = analysisEnabled ? (keys.find((k) => k.provider === "lovable")?.key ?? null) : null;
   const verdict = checkKey ? await classifyRenderedMedium(outcome.imageUrl, checkKey) : null;
   logRender(
     {
@@ -221,6 +222,7 @@ async function generateOne(
         isolationRule,
         projection,
         1,
+        analysisEnabled,
       );
     }
   }
@@ -346,7 +348,7 @@ export const generateMurals = createServerFn({ method: "POST" })
     // wider scene) so the renderer paints the subject and not its surroundings.
     // Analysis, wall measurement and after-render checks run on the built-in
     // AI service, so they need a key for that service specifically.
-    const analysisKey = keys.find((k) => k.provider === "lovable")?.key;
+    const analysisKey = data.enableAnalysis ? keys.find((k) => k.provider === "lovable")?.key : undefined;
     const analyses = analysisKey
       ? await Promise.all(
           data.artworks.map(async (a, i) => {
@@ -417,6 +419,8 @@ export const generateMurals = createServerFn({ method: "POST" })
               0,
               rule,
               projectionOn(wallUrl, await measureWall(wallUrl, i), [artwork]),
+              0,
+              data.enableAnalysis,
             ),
           );
           return {
@@ -456,6 +460,8 @@ export const generateMurals = createServerFn({ method: "POST" })
               i,
               isolationRule,
               projectionFor(data.artworks),
+              0,
+              data.enableAnalysis,
             ),
           ).then((r) => ({
             ...r,
@@ -490,6 +496,8 @@ export const generateMurals = createServerFn({ method: "POST" })
             // "Artwork 1" references (backdrop, graffiti) describe this upload.
             buildIsolationRule([analyses[i] ?? null], data.keepBackground),
             projectionFor([artworkDataUrl]),
+            0,
+            data.enableAnalysis,
           ),
         ).then((r) => ({
           ...r,
