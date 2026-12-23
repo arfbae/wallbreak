@@ -16,6 +16,7 @@ export type RawMuralRequest = {
   mode?: MuralMode;
   count?: number;
   keepBackground?: boolean;
+  enableAnalysis?: boolean;
   compositionPlan?: string | null;
 };
 
@@ -30,6 +31,7 @@ export type MuralRequest = {
   mode: MuralMode;
   count: number;
   keepBackground: boolean;
+  enableAnalysis: boolean;
   compositionPlan: string | null;
 };
 
@@ -108,6 +110,7 @@ export function normalizeMuralRequest(input: RawMuralRequest | null | undefined)
     mode,
     count,
     keepBackground: input.keepBackground === true,
+    enableAnalysis: input.enableAnalysis === true,
     compositionPlan:
       mode === "combined" &&
       typeof input.compositionPlan === "string" &&
