@@ -182,7 +182,9 @@ async function generateOne(
   }
 
   // After-render checks run on the built-in AI service; skip them when no key for it exists.
-  const checkKey = analysisEnabled ? (keys.find((k) => k.provider === "lovable")?.key ?? null) : null;
+  const checkKey = analysisEnabled
+    ? (keys.find((k) => k.provider === "lovable")?.key ?? null)
+    : null;
   const verdict = checkKey ? await classifyRenderedMedium(outcome.imageUrl, checkKey) : null;
   logRender(
     {
@@ -348,7 +350,9 @@ export const generateMurals = createServerFn({ method: "POST" })
     // wider scene) so the renderer paints the subject and not its surroundings.
     // Analysis, wall measurement and after-render checks run on the built-in
     // AI service, so they need a key for that service specifically.
-    const analysisKey = data.enableAnalysis ? keys.find((k) => k.provider === "lovable")?.key : undefined;
+    const analysisKey = data.enableAnalysis
+      ? keys.find((k) => k.provider === "lovable")?.key
+      : undefined;
     const analyses = analysisKey
       ? await Promise.all(
           data.artworks.map(async (a, i) => {
