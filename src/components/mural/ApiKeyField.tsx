@@ -75,8 +75,14 @@ export function ApiKeyField({ value, onChange }: Props) {
                 .join(" · ") || "No mural service keys found"}
             </p>
             <p>
-              These keys stay private on the server and are used when Fallback is on. Saved does not
-              mean credits are available.
+              These keys stay private on the server. A configured key only confirms that a
+              credential exists; it does not confirm balance, quota, model access or image-edit
+              compatibility. WallBreak does not run paid balance probes.
+            </p>
+            <p className="text-amber-300">
+              Spend protection: each render is pinned to one provider. If that provider rejects the
+              request or has no credits, rendering stops. No second provider is charged
+              automatically.
             </p>
             <p>
               Other saved services:{" "}
@@ -97,7 +103,7 @@ export function ApiKeyField({ value, onChange }: Props) {
           </span>
           <span className="text-[10px] text-white/40">
             {count > 0
-              ? `${count} user key${count > 1 ? "s" : ""} · tried in order`
+              ? `${count} user key${count > 1 ? "s" : ""} · first provider only`
               : "No keys in this browser · account keys shown above"}
           </span>
         </div>
@@ -158,7 +164,7 @@ export function ApiKeyField({ value, onChange }: Props) {
               </button>
             )}
             <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.15em] text-white/30">
-              401/403 → next key → {value.serverFallback ? "server" : "fail"}
+              401/403 → stop · no automatic provider switch
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -192,8 +198,8 @@ export function ApiKeyField({ value, onChange }: Props) {
               Image Edit 2509 and a fast 2511 version, one after another. Your pictures and
               instructions are sent to these public services; deletion is not guaranteed. Shared
               daily limits apply. Maximum 3 pictures including the wall; larger requests skip them.
-              Uses your saved Hugging Face key if you have one, otherwise the smaller free guest
-              allowance.
+              Uses your saved Hugging Face key if selected as the first provider; otherwise
+              anonymous access may be refused. This is experimental and not a guaranteed free route.
             </span>
           </label>
         </div>
