@@ -14,7 +14,7 @@ The provider spend-protection and repository audit milestone is complete on `mai
 - **PR #8 — Provider preflight and spend protection:** merged into `main`. Each render is pinned to its first selected provider; authentication/credit failures stop the render rather than silently switching to another provider. API-key UI copy correctly distinguishes a configured credential from available balance, quota, model access, or image-edit compatibility.
 - **Provider audit documentation:** `docs/IMAGE_PROVIDER_AUDIT.md` records the configured provider adapters, reference-image handling, and the limits of what has been verified.
 - **Regression coverage:** tests cover wall geometry, artwork crop confidence/validation, wall-photo requirements, and provider routing behaviour.
-- **CI:** PR #8 merged, but the subsequent main workflow run (#111) failed during lint. The failure is caused by non-production root-level duplicate TypeScript files `useImageLoader(1).ts` and `vite.config(1).ts` (Prettier violations and an explicit `any`); regression tests and production build were skipped. This must be corrected before claiming current CI is green.
+- **CI:** the first cleanup pass exposed additional root-level reference copies (`Generation Router.ts`, `Hf Space.ts`, `Mural Functions.ts`, and `Waterfall Failover Test.ts`) that were also being linted as production source. These, plus `useImageLoader(1).ts` and `vite.config(1).ts`, have been removed from the working branch. The first rerun then exposed one remaining formatting issue in the new request test; that has also been corrected. Final CI result is pending.
 - **Main branch:** PR #6 was squash-merged as `02d0ca749dde3bf4030ac61839811929d71efb9e`. PR #8 is merged; its provider spend guard and preflight changes are present in the current source.
 
 ## Provider compatibility — current evidence
@@ -56,12 +56,44 @@ Analysis failures are caught and generally degrade to conservative prompt instru
 ## Repository housekeeping
 
 - `main` is the source of truth for merged work.
-- PR #3 (`chore/supabase-provider-setup`) remains open; retain its branch while that PR is open.
+- PR #3 (`chore/supabase-provider-setup`) is merged; its branch is eligible for cleanup after the active PR is integrated.
 - PR #5 is closed as superseded by PR #6.
 - PR #8 is merged.
-- Gemini-supplied root-level files with spaces in their names are reference copies, not production source. Compare them against `src/lib/` before adopting any changes; do not blindly replace production files with them.
-- Do not delete temporary branches until their PR dependencies have been checked.
+- Root-level scratch/reference copies with spaces or suffixes were removed from the active fix branch after confirming production counterparts live under `src/`; production source files were not replaced.
+- Historical branches for merged PRs #1–#4 and #6–#8 contain no additional post-merge commits; their apparent ahead/behind status is due to squash-merge history. PR #5 was explicitly superseded by #6. Keep the active PR #9 branch until integration is complete.
 
 ## Definition of the next milestone being complete
 
 The milestone is complete only when analysis is explicitly optional and defaults off, tests prove analysis cannot block or spend credits ahead of image generation, current CI passes, the deployed app is confirmed to use the latest `main` code, and a real artwork-plus-wall-photo request produces a visually acceptable AI-composited mural while preserving the source wall photograph. A local geometric warp or pasted graphic alone does not count as successful AI compositing.
+
+
+## Implementation update — optional analysis and CI cleanup
+
+- Removed the two stray root-level duplicate files that caused lint failures: useImageLoader(1).ts and vite.config(1).ts. The production vite.config.ts and app image loader were not changed.
+- Added an explicit Enable optional AI analysis and verification control in the studio. It defaults OFF and is sent with every render request.
+- Server request validation now defaults analysis to OFF. Artwork isolation and wall-geometry analysis only run when the flag is explicitly enabled. Medium classification and placement verification are also gated by the same opt-in.
+- Rendering continues through the normal image-generation router with the original artwork and wall-photo references when analysis is disabled.
+- No paid image-generation tests or paid provider balance checks were run. CI is the verification gate; successful CI does not establish live provider quota, deployed app status, or successful AI image-edit output.
+
+
+## Branch reconciliation — 23 December 2026
+
+- Repository inventory found nine non-main branches. PR history confirms #1–#4 and #6–#8 were merged; PR #5 was closed as superseded by #6; PR #9 remains the active integration branch.
+- The old merged branches are historical snapshots, not separate lines of work to merge again. Their compare results show apparent divergence because the PRs were squash-merged; the reviewed PR records confirm their work is already represented on main.
+- PR #5's real-wall-photo requirement was incorporated into PR #6, so its closed branch is not a missing feature.
+- CI cleanup removed six root-level duplicate/reference TypeScript files from the active branch: Generation Router.ts, Hf Space.ts, Mural Functions.ts, Waterfall Failover Test.ts, useImageLoader(1).ts, and vite.config(1).ts. The maintained implementations remain under src/ and vite.config.ts.
+- No branches have been deleted yet. Branch deletion is deferred until PR #9 is merged, so no active integration work is lost.
+- No paid image-generation tests or provider balance checks were run.
+
+
+## CI and routing reconciliation update — 23 December 2026
+
+- Removed the six stray root-level duplicate/reference TypeScript files that were being linted alongside the maintained implementations under `src/`.
+- Corrected formatting in the optional-analysis request test and handler; lint now passes.
+- Restored safe same-provider credential failover for definite HTTP 401 responses. The router marks the rejected credential's model slots unavailable and may try another credential for the same selected provider; it does not jump to another paid provider.
+- Kept 402/403/credit-entitlement failures as hard stops. Transient/uncertain completions and safety refusals also remain hard stops to avoid duplicate charges or policy bypass.
+- Restored the explicitly enabled free Hugging Face Space as a fallback after a definite rejection from the selected paid provider. No paid-provider-to-paid-provider waterfall was reintroduced.
+- CI run #134 passed on commit `24648cdeeafb2c2ab893c151fee30c9936f83ff0`: lint passed, all 156 regression tests passed (including the three previously failing provider-routing tests), and the production build completed successfully.
+- The green CI result verifies static checks, regression tests and production compilation only. It does not verify deployment, provider balance/quota, or a real generated mural.
+- No paid image-generation calls or provider balance probes were run.
+- Historical branches for merged PRs are logically reconciled with `main`; PR #5 is superseded by PR #6. The connected GitHub actions available in this session do not expose remote branch deletion, so the old branch refs remain on GitHub and are safe to delete later through GitHub's branch UI if desired. No active work branch was deleted.

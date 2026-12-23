@@ -66,6 +66,7 @@ function MuralStudio() {
   const [mode, setMode] = useState<MuralMode>("separate");
   const [count, setCount] = useState<1 | 2 | 3>(1);
   const [keepBackground, setKeepBackground] = useState(false);
+  const [enableAnalysis, setEnableAnalysis] = useState(false);
   const [plan, setPlan] = useState<CompositionPlan | null>(null);
   const [usePlan, setUsePlan] = useState(true);
 
@@ -162,6 +163,7 @@ function MuralStudio() {
           mode,
           count,
           keepBackground,
+          enableAnalysis,
           compositionPlan: mode === "combined" && usePlan && plan ? plan.directive : null,
         },
       });
@@ -259,6 +261,25 @@ function MuralStudio() {
             <ApiKeyField value={apiKeyState} onChange={setApiKeyState} />
           </div>
         </details>
+
+        <section className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+          <input
+            id="enable-mural-analysis"
+            type="checkbox"
+            checked={enableAnalysis}
+            onChange={(event) => setEnableAnalysis(event.target.checked)}
+            className="mt-1 h-4 w-4 accent-primary"
+          />
+          <div className="space-y-1">
+            <label htmlFor="enable-mural-analysis" className="text-sm font-medium">
+              Enable optional AI analysis and verification
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Off by default. When enabled, artwork isolation, wall measurement and post-render
+              checks may use built-in AI credits. Rendering works without this.
+            </p>
+          </div>
+        </section>
 
         {/* Upload + Generate */}
         <section>

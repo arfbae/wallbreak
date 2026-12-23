@@ -651,12 +651,13 @@ export async function renderImageWithFailover(
     };
   }
 
-  // Spend guard: pin one render to the first configured provider. Never move a
-  // paid request to another billing account without the user starting a new render.
+  // Spend guard: pin paid rendering to the first configured provider. The
+  // explicitly opted-in HF Space is a free fallback and may follow a definite
+  // rejection from that provider; never cascade to a second paid provider.
   const selectedProvider = plan[0]?.provider;
 
   for (const resource of plan) {
-    if (resource.provider !== selectedProvider) break;
+    if (resource.provider !== selectedProvider && resource.provider !== "hfspace") break;
     if (attempts.length >= maxAttempts || now() - renderStarted >= maxElapsedMs) break;
     if (!isUsable(resource.id, now())) continue;
 
@@ -767,9 +768,24 @@ export async function renderImageWithFailover(
           ...diagnostics,
         };
       }
+      if (lastFailure === "auth" && httpStatus === 401) {
+        // A 401 is a definite rejected credential, not a billable render.
+        // Skip the rest of that credential's models and try another credential
+        // for the SAME selected provider only. Never switch to another paid
+        // provider as an automatic response to an authentication failure.
+        for (const other of plan) {
+          if (
+            other.provider === resource.provider &&
+            other.credential.label === resource.credential.label
+          ) {
+            markFailure(other.id, lastFailure, now());
+          }
+        }
+        continue;
+      }
       if (lastFailure === "auth" || lastFailure === "credits") {
-        // A rejected or empty account fails for every model on it. Stop here:
-        // do not silently spend against a second provider or credential.
+        // 403/402/credit exhaustion stops. Do not spend against another
+        // credential or provider after a billing/entitlement rejection.
         for (const other of plan) {
           if (
             other.provider === resource.provider &&
