@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { savedImageServiceStatus } from "@/lib/image-service-status";
 
 export default defineTool({
   name: "generate_mural_mockups",
@@ -60,10 +61,11 @@ export default defineTool({
         isError: true,
       };
     }
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
+    if (
+      !savedImageServiceStatus(process.env).some((service) => service.mural && service.configured)
+    ) {
       return {
-        content: [{ type: "text", text: "LOVABLE_API_KEY is not configured on the server." }],
+        content: [{ type: "text", text: "No account-saved mural service is configured." }],
         isError: true,
       };
     }

@@ -257,9 +257,9 @@ function MuralStudio() {
           </div>
         </header>
 
-        <details className="rounded-xl border border-border bg-card p-4">
+        <details open className="rounded-xl border border-border bg-card p-4">
           <summary className="cursor-pointer text-sm text-muted-foreground">
-            Image services and API keys · optional settings
+            Image services and saved API keys
           </summary>
           <div className="mt-3">
             <p className="mb-3 text-sm text-muted-foreground">

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { Key, Eye, EyeOff, Check, Server, ClipboardPaste } from "lucide-react";
+import { useState } from "react";
+import { Key, Check, Server, ClipboardPaste } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { extractKeys, maskKey, type KeyMatch } from "@/lib/key-extract";
+import { extractKeys, type KeyMatch } from "@/lib/key-extract";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -25,22 +25,19 @@ interface Props {
 export function ApiKeyField({ value, onChange }: Props) {
   const getServices = useServerFn(getSavedImageServices);
   const services = useQuery({ queryKey: ["saved-image-services"], queryFn: () => getServices() });
-  const [reveal, setReveal] = useState(false);
-  const [draft, setDraft] = useState(value.keys.join("\n"));
+  const [draft, setDraft] = useState("");
   const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => setDraft(value.keys.join("\n")), [value.keys]);
 
   const save = () => {
     const keys = draft
       .split(/[\n,]/)
       .map((k) => k.trim())
       .filter(Boolean);
-    const next = { ...value, keys };
+    const next = { ...value, keys: [...new Set([...value.keys, ...keys])] };
     try {
-      if (keys.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
-      else localStorage.removeItem(STORAGE_KEY);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next.keys));
       onChange(next);
+      setDraft("");
       toast.success("Browser keys saved. Your server-saved keys are unchanged.");
     } catch {
       toast.error("This browser could not save your keys. Your previous saved keys are unchanged.");
@@ -49,11 +46,15 @@ export function ApiKeyField({ value, onChange }: Props) {
 
   const toggleFallback = () => {
     const next = { ...value, serverFallback: !value.serverFallback };
-    onChange(next);
-    localStorage.setItem(FALLBACK_KEY, next.serverFallback ? "1" : "0");
+    try {
+      localStorage.setItem(FALLBACK_KEY, next.serverFallback ? "1" : "0");
+      onChange(next);
+    } catch {
+      toast.error("This browser could not save your service preference.");
+    }
   };
 
-  const dirty = draft.trim() !== value.keys.join("\n").trim();
+  const dirty = Boolean(draft.trim());
   const count = value.keys.length;
 
   return (
@@ -68,29 +69,30 @@ export function ApiKeyField({ value, onChange }: Props) {
           </button>
         ) : (
           <>
+            <ul className="space-y-1" aria-label="Account service status">
+              {services.data?.map((service) => (
+                <li key={service.label} className="flex flex-wrap justify-between gap-2">
+                  <span>{service.label}</span>
+                  <span>
+                    {service.configured ? "Saved securely" : "Not configured"}
+                    {!service.mural ? " · not a mural editor" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
             <p>
-              {services.data
-                ?.filter((s) => s.configured && s.mural)
-                .map((s) => s.label)
-                .join(" · ") || "No mural service keys found"}
+              Saved keys are never displayed or copied into this browser. Saved status does not
+              confirm credits, quota or current service availability.
             </p>
             <p>
-              These keys stay private on the server. A configured key only confirms that a
-              credential exists; it does not confirm balance, quota, model access or image-edit
-              compatibility. WallBreak does not run paid balance probes.
-            </p>
-            <p className="text-amber-300">
-              Spend protection: each render is pinned to one provider. If that provider rejects the
-              request or has no credits, rendering stops. No second provider is charged
-              automatically.
+              Automatic order: built-in AI, Google Gemini, fal.ai, then Hugging Face. Recently
+              successful options are preferred; cooling-down options are skipped. Experimental free
+              Spaces come last, only if enabled.
             </p>
             <p>
-              Other saved services:{" "}
-              {services.data
-                ?.filter((s) => s.configured && !s.mural)
-                .map((s) => s.label)
-                .join(" · ") || "none"}
-              . Not connected to mural rendering.
+              If a service definitely rejects a request, the next compatible service can be used and
+              may charge its usual fee. Uncertain completion and safety refusals stop retries to
+              avoid duplicate generations.
             </p>
           </>
         )}
@@ -103,7 +105,7 @@ export function ApiKeyField({ value, onChange }: Props) {
           </span>
           <span className="text-[10px] text-white/40">
             {count > 0
-              ? `${count} user key${count > 1 ? "s" : ""} · first provider only`
+              ? `${count} browser key${count > 1 ? "s" : ""} · saved privately`
               : "No keys in this browser · account keys shown above"}
           </span>
         </div>
@@ -112,7 +114,7 @@ export function ApiKeyField({ value, onChange }: Props) {
           onClick={() => setExpanded((v) => !v)}
           className="ml-auto rounded-md border border-white/10 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.15em] text-white/60 hover:bg-white/5 hover:text-white"
         >
-          {expanded ? "Hide" : count > 0 ? "Edit" : "Add"}
+          {expanded ? "Hide" : "Add keys"}
         </button>
         <button
           type="button"
@@ -123,10 +125,10 @@ export function ApiKeyField({ value, onChange }: Props) {
               ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
               : "border-white/10 text-white/40 hover:text-white",
           )}
-          title="Fall back to server LOVABLE_API_KEY on 401/403"
+          title="Allow rendering with your account-saved services"
         >
           <Server className="h-3 w-3" />
-          Fallback {value.serverFallback ? "on" : "off"}
+          Account services {value.serverFallback ? "on" : "off"}
         </button>
       </div>
 
@@ -135,24 +137,16 @@ export function ApiKeyField({ value, onChange }: Props) {
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            aria-label="Keys saved in this browser"
-            placeholder={"sk-…\nsk-…\n(one key per line — tried in order, then server key)"}
+            aria-label="Add API keys privately"
+            placeholder="Paste new keys, one per line. Existing saved keys stay hidden."
             rows={3}
             className={cn(
               "w-full rounded-md border border-white/10 bg-black/30 px-2 py-1.5 font-mono text-xs text-white outline-none placeholder:text-white/25 focus:border-[var(--studio-accent)]/60",
-              !reveal && "[-webkit-text-security:disc] [text-security:disc]",
+              "[-webkit-text-security:disc] [text-security:disc]",
             )}
             spellCheck={false}
           />
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setReveal((v) => !v)}
-              className="flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[10px] text-white/60 hover:bg-white/5 hover:text-white"
-            >
-              {reveal ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {reveal ? "Hide" : "Show"}
-            </button>
             {dirty && (
               <button
                 type="button"
@@ -164,7 +158,7 @@ export function ApiKeyField({ value, onChange }: Props) {
               </button>
             )}
             <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.15em] text-white/30">
-              401/403 → stop · no automatic provider switch
+              Reliable editors first · safe fallback
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -180,8 +174,8 @@ export function ApiKeyField({ value, onChange }: Props) {
             existing={value.keys}
             onSave={(add) => {
               const keys = [...value.keys, ...add.filter((k) => !value.keys.includes(k))];
-              onChange({ ...value, keys });
               localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
+              onChange({ ...value, keys });
             }}
           />
           <label className="flex items-start gap-2 text-xs text-muted-foreground">
@@ -189,16 +183,20 @@ export function ApiKeyField({ value, onChange }: Props) {
               checked={value.hfSpaces === true}
               onCheckedChange={(checked) => {
                 const enabled = checked === true;
-                onChange({ ...value, hfSpaces: enabled });
-                localStorage.setItem("mural.hfSpaces", enabled ? "1" : "0");
+                try {
+                  localStorage.setItem("mural.hfSpaces", enabled ? "1" : "0");
+                  onChange({ ...value, hfSpaces: enabled });
+                } catch {
+                  toast.error("This browser could not save your service preference.");
+                }
               }}
             />
             <span>
-              Try free Hugging Face image editors first (experimental): Qwen Image Edit 2511, Qwen
-              Image Edit 2509 and a fast 2511 version, one after another. Your pictures and
-              instructions are sent to these public services; deletion is not guaranteed. Shared
-              daily limits apply. Maximum 3 pictures including the wall; larger requests skip them.
-              Uses your saved Hugging Face key if selected as the first provider; otherwise
+              Enable free Hugging Face image editors as a last resort (experimental): Qwen Image
+              Edit 2511, Qwen Image Edit 2509 and a fast 2511 version, one after another. Your
+              pictures and instructions are sent to these public services; deletion is not
+              guaranteed. Shared daily limits apply. Maximum 3 pictures including the wall; larger
+              requests skip them. Uses your saved Hugging Face key when available; otherwise
               anonymous access may be refused. This is experimental and not a guaranteed free route.
             </span>
           </label>
@@ -230,7 +228,12 @@ function PasteImport({
 
   const save = () => {
     const keys = [...picked];
-    onSave(keys);
+    try {
+      onSave(keys);
+    } catch {
+      toast.error("This browser could not save your keys. Your saved keys are unchanged.");
+      return;
+    }
     toast.success(`Saved ${keys.length} key${keys.length === 1 ? "" : "s"} on this device`);
     setText("");
     setMatches(null);
@@ -285,7 +288,7 @@ function PasteImport({
                 />
                 <span className="flex flex-col">
                   <span className="text-white/85">
-                    {m.label} <span className="font-mono text-white/40">{maskKey(m.key)}</span>
+                    {m.label} <span className="text-white/40">Key hidden</span>
                   </span>
                   <span className="text-[10px] text-white/40">
                     {already ? "Already saved" : (m.note ?? "Can make mockups")}
@@ -324,10 +327,14 @@ export function loadStoredApiKeyState(): ApiKeyState {
   } catch {
     /* ignore */
   }
-  const fb = localStorage.getItem(FALLBACK_KEY);
-  return {
-    keys,
-    serverFallback: fb === null ? true : fb === "1",
-    hfSpaces: localStorage.getItem("mural.hfSpaces") === "1",
-  };
+  try {
+    const fb = localStorage.getItem(FALLBACK_KEY);
+    return {
+      keys,
+      serverFallback: fb === null ? true : fb === "1",
+      hfSpaces: localStorage.getItem("mural.hfSpaces") === "1",
+    };
+  } catch {
+    return { keys, serverFallback: true, hfSpaces: false };
+  }
 }

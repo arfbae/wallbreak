@@ -1,4 +1,11 @@
-# Current request — restore usable generation and saved-key visibility
+# Current request — saved API keys and reliable service order
+
+- [x] Confirm account credentials still exist and distinguish browser-only storage.
+- [x] Make saved-service status visible without showing keys or fragments.
+- [x] Prefer reliable compatible editors and successful resources; keep experimental Spaces last and allow safe rejection fallback.
+- [x] Verify regression tests (179 pass), signed-in visibility on desktop and 566×416, compilation and lint (no errors); live paid generation not exercised.
+
+# Earlier rendering investigation
 
 - [x] Confirm actual failure: the first HF Space returns a definite rejection and prematurely stops every backup.
 - [x] Keep full references on definite-rejection failover; retain safety and uncertain-completion stops; correct per-Space settings.

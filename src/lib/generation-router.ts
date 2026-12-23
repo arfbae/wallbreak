@@ -41,6 +41,14 @@ export interface MuralRequest {
  */
 export type ProviderId = "lovable" | "google" | "fal" | "huggingface" | "hfspace";
 
+export const PROVIDER_PRIORITY: readonly ProviderId[] = [
+  "lovable",
+  "google",
+  "fal",
+  "huggingface",
+  "hfspace",
+];
+
 export const PROVIDER_LABEL: Record<ProviderId, string> = {
   lovable: "Built-in AI",
   google: "Google Gemini",
@@ -394,10 +402,11 @@ export function buildResourcePlan(
   // caller's order), then every credential's second model, and so on — so an
   // empty account fails over to the next service before burning its cascade.
   const plan: Resource[] = [];
-  const orderedCredentials = [
-    ...credentials.filter((c) => c.provider !== "hfspace"),
-    ...credentials.filter((c) => c.provider === "hfspace"),
-  ];
+  const orderedCredentials = [...credentials].sort(
+    (a, b) =>
+      PROVIDER_PRIORITY.indexOf(a.provider ?? "lovable") -
+      PROVIDER_PRIORITY.indexOf(b.provider ?? "lovable"),
+  );
   const depth = Math.max(
     0,
     ...orderedCredentials.map((c) => (models ?? PROVIDER_MODELS[c.provider ?? "lovable"]).length),
@@ -410,7 +419,10 @@ export function buildResourcePlan(
       plan.push({ id: `${provider}:${model}:${credential.label}`, provider, model, credential });
     }
   }
-  return plan;
+  return [
+    ...plan.filter((r) => r.provider !== "hfspace"),
+    ...plan.filter((r) => r.provider === "hfspace"),
+  ];
 }
 
 /** Add the opt-in public Spaces only after configured API-key resources. */
@@ -635,7 +647,16 @@ export async function renderImageWithFailover(
         Boolean(request.wallDataUrl),
       ),
   );
-  const plan = usable.length > 0 ? usable : [];
+  const plan = usable.sort((a, b) => {
+    const community = Number(a.provider === "hfspace") - Number(b.provider === "hfspace");
+    if (community) return community;
+    const aHealth = getHealth(a.id, now());
+    const bHealth = getHealth(b.id, now());
+    return (
+      Number(bHealth.lastSuccess !== null) - Number(aHealth.lastSuccess !== null) ||
+      aHealth.recentFailures - bHealth.recentFailures
+    );
+  });
 
   if (plan.length === 0) {
     // Everything is cooling down: say why (e.g. credits used up) instead of a generic line.
@@ -651,13 +672,8 @@ export async function renderImageWithFailover(
     };
   }
 
-  // Spend guard: pin paid rendering to the first configured provider. The
-  // explicitly opted-in HF Space is a free fallback and may follow a definite
-  // rejection from that provider; never cascade to a second paid provider.
-  const selectedProvider = plan[0]?.provider;
-
+  // Move on only after definite rejections; ambiguous completion stops below.
   for (const resource of plan) {
-    if (resource.provider !== selectedProvider && resource.provider !== "hfspace") break;
     if (attempts.length >= maxAttempts || now() - renderStarted >= maxElapsedMs) break;
     if (!isUsable(resource.id, now())) continue;
 
@@ -755,8 +771,8 @@ export async function renderImageWithFailover(
       // A definite HTTP rejection has no pending image job: the next adapter
       // may accept the same complete references. Safety refusals and uncertain
       // completions still stop, rather than bypassing policy or duplicating jobs.
-      if (["policy", "timeout", "network", "server"].includes(lastFailure)) {
-        const message = ["timeout", "network", "server"].includes(lastFailure)
+      if (["policy", "timeout", "network", "server", "no_image"].includes(lastFailure)) {
+        const message = ["timeout", "network", "server", "no_image"].includes(lastFailure)
           ? "The image service did not confirm completion. It may still be processing your mockup, so automatic retries stopped to avoid duplicate charges. Your uploads are unchanged."
           : USER_MESSAGE[lastFailure];
         const diagnostics = diagnosticsFor(attempts, lastFailure);
@@ -768,42 +784,21 @@ export async function renderImageWithFailover(
           ...diagnostics,
         };
       }
-      if (lastFailure === "auth" && httpStatus === 401) {
-        // A 401 is a definite rejected credential, not a billable render.
-        // Skip the rest of that credential's models and try another credential
-        // for the SAME selected provider only. Never switch to another paid
-        // provider as an automatic response to an authentication failure.
+      if (
+        resource.provider !== "hfspace" &&
+        ["auth", "credits", "rate_limit"].includes(lastFailure)
+      ) {
+        // Credential-wide definite rejection: skip its other models, not backups.
         for (const other of plan) {
           if (
             other.provider === resource.provider &&
             other.credential.label === resource.credential.label
           ) {
-            markFailure(other.id, lastFailure, now());
+            markFailure(other.id, lastFailure, now(), retryAfterMs);
           }
         }
-        continue;
       }
-      if (lastFailure === "auth" || lastFailure === "credits") {
-        // 403/402/credit exhaustion stops. Do not spend against another
-        // credential or provider after a billing/entitlement rejection.
-        for (const other of plan) {
-          if (
-            other.provider === resource.provider &&
-            other.credential.label === resource.credential.label
-          ) {
-            markFailure(other.id, lastFailure, now());
-          }
-        }
-        const diagnostics = diagnosticsFor(attempts, lastFailure);
-        return {
-          ok: false,
-          failure: lastFailure,
-          message: appendDiagnostic(USER_MESSAGE[lastFailure], diagnostics),
-          attempts,
-          ...diagnostics,
-        };
-      }
-      break; // try another model only within the selected provider
+      break; // try the next compatible resource after a definite rejection
     }
   }
 

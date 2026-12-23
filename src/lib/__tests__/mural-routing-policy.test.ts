@@ -147,3 +147,81 @@ describe("mural architecture safeguards", () => {
     expect(out.attempts).toHaveLength(1);
   });
 });
+
+describe("reliable service selection", () => {
+  beforeEach(resetHealth);
+  const mixedPlan = () =>
+    buildResourcePlan(
+      [
+        { key: "synthetic-hf", label: "hf", provider: "huggingface" },
+        { key: "synthetic-google", label: "google", provider: "google" },
+        { key: "synthetic-fal", label: "fal", provider: "fal" },
+        { key: "synthetic-built-in", label: "built-in", provider: "lovable" },
+        { key: "", label: "space", provider: "hfspace" },
+      ],
+      ["model-one", "model-two"],
+    );
+
+  it("prefers supported API services regardless of pasted key order and keeps all Spaces last", () => {
+    expect(mixedPlan().map((r) => r.provider)).toEqual([
+      "lovable",
+      "google",
+      "fal",
+      "huggingface",
+      "lovable",
+      "google",
+      "fal",
+      "huggingface",
+      "hfspace",
+      "hfspace",
+    ]);
+  });
+
+  it.each([401, 402, 403, 429, 400, 404])(
+    "uses another compatible service after definite HTTP %s rejection",
+    async (status) => {
+      const calls: string[] = [];
+      const out = await renderImageWithFailover(request, mixedPlan(), {
+        fetchImpl: (async (url, init) => {
+          calls.push(String(url));
+          expect(String(init?.body)).toContain(request.prompt);
+          expect(String(init?.body)).toContain("QQ==");
+          expect(String(init?.body)).toContain("Qg==");
+          return calls.length === 1
+            ? new Response("rejected", { status })
+            : Response.json({
+                candidates: [
+                  { content: { parts: [{ inlineData: { mimeType: "image/png", data: "QQ==" } }] } },
+                ],
+              });
+        }) as typeof fetch,
+      });
+      expect(out.ok).toBe(true);
+      expect(out.attempts.map((a) => a.provider)).toEqual(["lovable", "google"]);
+    },
+  );
+
+  it("prefers a recently successful resource on the next render", async () => {
+    const resources = mixedPlan();
+    const { markSuccess } = await import("../generation-router");
+    markSuccess(resources[2]!.id);
+    const out = await renderImageWithFailover(request, resources, {
+      fetchImpl: (async () =>
+        Response.json({ images: [{ url: "data:image/png;base64,QQ==" }] })) as typeof fetch,
+    });
+    expect(out.ok).toBe(true);
+    expect(out.attempts[0]?.provider).toBe("fal");
+  });
+
+  it.each([
+    () => Response.json({}),
+    () => new Response("content policy refusal", { status: 403 }),
+    () => new Response("uncertain completion", { status: 503 }),
+  ])("never cascades after an ambiguous completion or safety refusal", async (response) => {
+    const out = await renderImageWithFailover(request, mixedPlan(), {
+      fetchImpl: (async () => response()) as typeof fetch,
+    });
+    expect(out.ok).toBe(false);
+    expect(out.attempts).toHaveLength(1);
+  });
+});
