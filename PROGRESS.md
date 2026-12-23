@@ -56,7 +56,7 @@ Analysis failures are caught and generally degrade to conservative prompt instru
 ## Repository housekeeping
 
 - `main` is the source of truth for merged work.
-- PR #3 (`chore/supabase-provider-setup`) is merged; its branch is eligible for cleanup after the active PR is integrated.
+- PR #3 (`chore/supabase-provider-setup`) is merged; its historical branch ref remains stale and contains no open work.
 - PR #5 is closed as superseded by PR #6.
 - PR #8 is merged.
 - Root-level scratch/reference copies with spaces or suffixes were removed from the active fix branch after confirming production counterparts live under `src/`; production source files were not replaced.
