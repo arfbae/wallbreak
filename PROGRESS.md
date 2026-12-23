@@ -60,7 +60,7 @@ Analysis failures are caught and generally degrade to conservative prompt instru
 - PR #5 is closed as superseded by PR #6.
 - PR #8 is merged.
 - Root-level scratch/reference copies with spaces or suffixes were removed from the active fix branch after confirming production counterparts live under `src/`; production source files were not replaced.
-- Historical branches for merged PRs #1–#4 and #6–#8 contain no additional post-merge commits; their apparent ahead/behind status is due to squash-merge history. PR #5 was explicitly superseded by #6. Keep the active PR #9 branch until integration is complete.
+- Historical branches for merged PRs #1–#4 and #6–#8 contain no additional post-merge commits; their apparent ahead/behind status is due to squash-merge history. PR #5 was explicitly superseded by #6. PR #9 is now merged; its branch is a historical snapshot and is not an active workstream.
 
 ## Definition of the next milestone being complete
 
@@ -78,11 +78,11 @@ The milestone is complete only when analysis is explicitly optional and defaults
 
 ## Branch reconciliation — 23 December 2026
 
-- Repository inventory found nine non-main branches. PR history confirms #1–#4 and #6–#8 were merged; PR #5 was closed as superseded by #6; PR #9 remains the active integration branch.
+- Repository inventory found nine non-main branches. PR history confirms #1–#4 and #6–#8 were merged; PR #5 was closed as superseded by #6; PR #9 was merged into `main` on 23 December 2026.
 - The old merged branches are historical snapshots, not separate lines of work to merge again. Their compare results show apparent divergence because the PRs were squash-merged; the reviewed PR records confirm their work is already represented on main.
 - PR #5's real-wall-photo requirement was incorporated into PR #6, so its closed branch is not a missing feature.
 - CI cleanup removed six root-level duplicate/reference TypeScript files from the active branch: Generation Router.ts, Hf Space.ts, Mural Functions.ts, Waterfall Failover Test.ts, useImageLoader(1).ts, and vite.config(1).ts. The maintained implementations remain under src/ and vite.config.ts.
-- No branches have been deleted yet. Branch deletion is deferred until PR #9 is merged, so no active integration work is lost.
+- No historical branch refs have been deleted. The GitHub connection available in this session does not expose branch deletion; all old refs are now stale snapshots of work already merged or superseded.
 - No paid image-generation tests or provider balance checks were run.
 
 
@@ -97,3 +97,12 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - The green CI result verifies static checks, regression tests and production compilation only. It does not verify deployment, provider balance/quota, or a real generated mural.
 - No paid image-generation calls or provider balance probes were run.
 - Historical branches for merged PRs are logically reconciled with `main`; PR #5 is superseded by PR #6. The connected GitHub actions available in this session do not expose remote branch deletion, so the old branch refs remain on GitHub and are safe to delete later through GitHub's branch UI if desired. No active work branch was deleted.
+
+
+## Integration complete — 23 December 2026
+
+- PR #9 (CI cleanup, optional analysis, and safe routing corrections) was squash-merged into `main` at `db6e8f0eba205fe0d147d8f8f9bd43c622dc30f3`.
+- The implementation commit passed GitHub Actions run #134: lint passed, all 156 tests passed, and the production build completed. The merge follow-up changed only this progress document.
+- All nine historical work branches have been reconciled against the PR history. PRs #1–#4 and #6–#9 are merged; PR #5 was superseded by PR #6. There are no open PRs associated with these work branches.
+- The old branch names remain visible as stale remote refs because branch deletion is not available through the connected GitHub operations used here. They contain no separate unmerged PR work that should be merged into `main` again.
+- The code workflow is CI-verified, not end-to-end mural-verified: no paid provider calls or balance checks were made, and no live generated mural, provider quota, or deployment was verified.
