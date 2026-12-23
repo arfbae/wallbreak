@@ -65,3 +65,12 @@ Analysis failures are caught and generally degrade to conservative prompt instru
 ## Definition of the next milestone being complete
 
 The milestone is complete only when analysis is explicitly optional and defaults off, tests prove analysis cannot block or spend credits ahead of image generation, current CI passes, the deployed app is confirmed to use the latest `main` code, and a real artwork-plus-wall-photo request produces a visually acceptable AI-composited mural while preserving the source wall photograph. A local geometric warp or pasted graphic alone does not count as successful AI compositing.
+
+
+## Implementation update — optional analysis and CI cleanup
+
+- Removed the two stray root-level duplicate files that caused lint failures: useImageLoader(1).ts and vite.config(1).ts. The production vite.config.ts and app image loader were not changed.
+- Added an explicit Enable optional AI analysis and verification control in the studio. It defaults OFF and is sent with every render request.
+- Server request validation now defaults analysis to OFF. Artwork isolation and wall-geometry analysis only run when the flag is explicitly enabled. Medium classification and placement verification are also gated by the same opt-in.
+- Rendering continues through the normal image-generation router with the original artwork and wall-photo references when analysis is disabled.
+- No paid image-generation tests or paid provider balance checks were run. CI is the verification gate; successful CI does not establish live provider quota, deployed app status, or successful AI image-edit output.
