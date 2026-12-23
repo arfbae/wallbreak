@@ -94,3 +94,27 @@ describe("existing modes keep a single wall", () => {
     ).toThrow("too large in total");
   });
 });
+
+
+describe("optional analysis", () => {
+  it("defaults analysis to off for ordinary render requests", () => {
+    const r = normalizeMuralRequest({
+      artworkDataUrls: [img("artwork")],
+      wallDataUrl: img("wall"),
+    });
+    expect(r.enableAnalysis).toBe(false);
+    expect(r.artworks).toEqual([img("artwork")]);
+    expect(r.walls).toEqual([img("wall")]);
+  });
+
+  it("only enables analysis after explicit opt-in", () => {
+    const r = normalizeMuralRequest({
+      artworkDataUrls: [img("artwork")],
+      wallDataUrl: img("wall"),
+      enableAnalysis: true,
+    });
+    expect(r.enableAnalysis).toBe(true);
+    expect(r.artworks).toEqual([img("artwork")]);
+    expect(r.walls).toEqual([img("wall")]);
+  });
+});
