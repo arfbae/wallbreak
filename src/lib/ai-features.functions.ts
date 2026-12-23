@@ -227,7 +227,6 @@ export type CompositionPlan = {
   bridges: string;
   palette: string[];
   rationale: string;
-  directive: string;
 };
 
 export const planComposition = createServerFn({ method: "POST" })
@@ -325,24 +324,6 @@ ${GRAFFITI_RENDER_GUIDANCE}`,
     const arrangement = clip(raw.arrangement, 400);
     const bridges = clip(raw.bridges, 400);
 
-    const directive = [
-      "ARTIST-APPROVED COMPOSITION PLAN (overrides the generic layout template where they differ):",
-      `- Left-to-right order: ${order.map((i) => `Artwork ${i + 1}`).join(", ")}.`,
-      `- Hero / focal piece: Artwork ${heroIndex + 1}. Relative sizes: ${order
-        .map((idx, i) => `Artwork ${idx + 1} = ${scales[i]}%`)
-        .join(", ")}.`,
-      `- Placement: ${arrangement}`,
-      `- Unify into one mural: ${bridges}`,
-      palette.length ? `- Unifying palette accents: ${palette.join(", ")}.` : "",
-      "- Every artwork's subject must still appear exactly as drawn; no new subjects.",
-      data.keepBackground
-        ? "- Preserve intentional artwork backgrounds, clouds and halos; discard only source-photo clutter."
-        : "- No backdrop washes: preserve subject-attached keylines and painted extrusion, using negative space for cohesion.",
-      "- Preserve reference letter shapes and character interlocks; painted depth stays inside the target wall plane.",
-    ]
-      .filter(Boolean)
-      .join("\n");
-
     return {
       heroIndex,
       order,
@@ -351,6 +332,5 @@ ${GRAFFITI_RENDER_GUIDANCE}`,
       bridges,
       palette,
       rationale: clip(raw.rationale, 400),
-      directive,
     };
   });

@@ -1,4 +1,7 @@
-/** Only allow public HTTPS URLs; blocks localhost, private, link-local and metadata hosts. */
+/**
+ * Network-safety check for a URL. Callers that perform outbound fetches must
+ * also apply isTrustedLibraryImageUrl; public HTTPS alone is not sufficient.
+ */
 export function isSafeImageUrl(raw: string): boolean {
   let u: URL;
   try {
@@ -28,4 +31,27 @@ export function isSafeImageUrl(raw: string): boolean {
     if (a === 100 && b >= 64 && b <= 127) return false;
   }
   return true;
+}
+
+/**
+ * Restrict server-side image downloads to signed files in the app's private
+ * library. Trusted base URLs come from server configuration, never the caller.
+ */
+export function isTrustedLibraryImageUrl(
+  raw: string,
+  trustedStorageBaseUrls: Array<string | undefined>,
+): boolean {
+  if (!isSafeImageUrl(raw)) return false;
+  const url = new URL(raw);
+  if (!url.pathname.includes("/storage/v1/object/sign/library/")) return false;
+
+  return trustedStorageBaseUrls.some((base) => {
+    if (!base) return false;
+    try {
+      const trusted = new URL(base);
+      return trusted.protocol === "https:" && url.origin === trusted.origin;
+    } catch {
+      return false;
+    }
+  });
 }

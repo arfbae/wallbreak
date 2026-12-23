@@ -164,7 +164,15 @@ function MuralStudio() {
           count,
           keepBackground,
           enableAnalysis,
-          compositionPlan: mode === "combined" && usePlan && plan ? plan.directive : null,
+          compositionRecipe:
+            mode === "combined" && usePlan && plan
+              ? {
+                  heroIndex: plan.heroIndex,
+                  order: plan.order,
+                  scales: plan.scales,
+                  palette: plan.palette,
+                }
+              : null,
         },
       });
       // Name each mockup after the box it came from (empty boxes are skipped

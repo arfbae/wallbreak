@@ -1,5 +1,6 @@
 // Browser-safe validation for a mural render request. Every message thrown here
 // is written to be shown to the user verbatim.
+import { normalizeCompositionRecipe, type CompositionRecipe } from "./composition-recipe";
 
 export type MuralMode = "separate" | "combined" | "multiwall";
 
@@ -17,7 +18,7 @@ export type RawMuralRequest = {
   count?: number;
   keepBackground?: boolean;
   enableAnalysis?: boolean;
-  compositionPlan?: string | null;
+  compositionRecipe?: CompositionRecipe | null;
 };
 
 export type MuralRequest = {
@@ -32,7 +33,7 @@ export type MuralRequest = {
   count: number;
   keepBackground: boolean;
   enableAnalysis: boolean;
-  compositionPlan: string | null;
+  compositionRecipe: CompositionRecipe | null;
 };
 
 export const MAX_ARTWORKS = 3;
@@ -111,11 +112,9 @@ export function normalizeMuralRequest(input: RawMuralRequest | null | undefined)
     count,
     keepBackground: input.keepBackground === true,
     enableAnalysis: input.enableAnalysis === true,
-    compositionPlan:
-      mode === "combined" &&
-      typeof input.compositionPlan === "string" &&
-      input.compositionPlan.trim()
-        ? input.compositionPlan.trim().slice(0, 3000)
+    compositionRecipe:
+      mode === "combined" && artworks.length > 1
+        ? normalizeCompositionRecipe(input.compositionRecipe, artworks.length)
         : null,
   };
 }

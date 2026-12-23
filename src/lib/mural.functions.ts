@@ -15,6 +15,7 @@ import {
   needsGeneratedBackdrop,
 } from "./artwork-analysis";
 import { normalizeMuralRequest, type RawMuralRequest } from "./mural-request";
+import { buildCompositionDirective } from "./composition-recipe";
 import { letteringSignal, type LetteringSignal } from "./graffiti-style";
 import {
   analyzeWallGeometry,
@@ -458,7 +459,12 @@ export const generateMurals = createServerFn({ method: "POST" })
               wallDataUrl,
               data.variant,
               renderKeys,
-              [data.artworks.length > 1 ? data.compositionPlan : null, VARIATIONS[i]]
+              [
+                data.compositionRecipe
+                  ? buildCompositionDirective(data.compositionRecipe, data.keepBackground)
+                  : null,
+                VARIATIONS[i],
+              ]
                 .filter(Boolean)
                 .join("\n\n"),
               i,

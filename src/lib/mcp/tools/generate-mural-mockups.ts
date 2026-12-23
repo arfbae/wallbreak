@@ -11,20 +11,24 @@ export default defineTool({
       .array(z.string().url())
       .min(1)
       .max(3)
-      .describe("1-3 public HTTPS URLs of artwork images. One mockup is rendered per artwork."),
+      .describe(
+        "1-3 signed HTTPS URLs of artwork images from your saved library. One mockup is rendered per artwork.",
+      ),
     wallUrl: z
       .string()
       .url()
       .optional()
       .describe(
-        "Optional public HTTPS URL of a wall photo to use as the background plate for every mockup.",
+        "Optional signed HTTPS URL of a saved-library wall photo used as the background for every mockup.",
       ),
     wallUrls: z
       .array(z.string().url())
       .min(1)
       .max(3)
       .optional()
-      .describe("1-3 public HTTPS URLs of wall photos for 'multiwall' mode. One mockup per wall."),
+      .describe(
+        "1-3 signed HTTPS URLs of saved-library wall photos for 'multiwall' mode. One mockup per wall.",
+      ),
     variant: z
       .enum(["base", "retry"])
       .default("base")
@@ -79,10 +83,18 @@ export default defineTool({
       };
     }
 
-    const { isSafeImageUrl } = await import("@/lib/mcp/url-guard");
+    const { isTrustedLibraryImageUrl } = await import("@/lib/mcp/url-guard");
+    const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"];
+    const trustedStorageBaseUrls = [
+      process.env["SUPABASE_URL"],
+      import.meta.env["VITE_SUPABASE_URL"],
+      projectRef ? `https://${projectRef}.supabase.co` : undefined,
+    ];
     const MAX_BYTES = 10 * 1024 * 1024;
     async function toDataUrl(url: string): Promise<string> {
-      if (!isSafeImageUrl(url)) throw new Error("Image URLs must be public HTTPS addresses.");
+      if (!isTrustedLibraryImageUrl(url, trustedStorageBaseUrls)) {
+        throw new Error("Use a signed image link from your saved library.");
+      }
       const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw new Error("Could not download one of the images.");
       const ct = r.headers.get("content-type") ?? "";
