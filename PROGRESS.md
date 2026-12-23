@@ -14,7 +14,7 @@ The provider spend-protection and repository audit milestone is complete on `mai
 - **PR #8 — Provider preflight and spend protection:** merged into `main`. Each render is pinned to its first selected provider; authentication/credit failures stop the render rather than silently switching to another provider. API-key UI copy correctly distinguishes a configured credential from available balance, quota, model access, or image-edit compatibility.
 - **Provider audit documentation:** `docs/IMAGE_PROVIDER_AUDIT.md` records the configured provider adapters, reference-image handling, and the limits of what has been verified.
 - **Regression coverage:** tests cover wall geometry, artwork crop confidence/validation, wall-photo requirements, and provider routing behaviour.
-- **CI:** the final PR #6 workflow run (#91) passed dependency installation, lint, and the mural prompt/medium regression tests. PR #8 formatting was corrected before merge; confirm the latest main workflow before treating the current head as green.
+- **CI:** PR #8 merged, but the subsequent main workflow run (#111) failed during lint. The failure is caused by non-production root-level duplicate TypeScript files `useImageLoader(1).ts` and `vite.config(1).ts` (Prettier violations and an explicit `any`); regression tests and production build were skipped. This must be corrected before claiming current CI is green.
 - **Main branch:** PR #6 was squash-merged as `02d0ca749dde3bf4030ac61839811929d71efb9e`. PR #8 is merged; its provider spend guard and preflight changes are present in the current source.
 
 ## Provider compatibility — current evidence
@@ -42,7 +42,7 @@ Analysis failures are caught and generally degrade to conservative prompt instru
 - No provider has been confirmed live, funded, and compatible with the actual two-reference mural-edit request.
 - No paid image-generation call has been authorised or performed.
 - There is no confirmed Claude Vision backend in the current implementation.
-- Current CI status for the latest `main` head must be checked before the next merge.
+- Current CI is not green: main workflow run #111 failed at lint because of the two non-production duplicate TypeScript files above. Fix the source of that lint failure, rerun CI, and verify tests plus production build.
 
 ## Next engineering steps
 
