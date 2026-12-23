@@ -84,3 +84,16 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - CI cleanup removed six root-level duplicate/reference TypeScript files from the active branch: Generation Router.ts, Hf Space.ts, Mural Functions.ts, Waterfall Failover Test.ts, useImageLoader(1).ts, and vite.config(1).ts. The maintained implementations remain under src/ and vite.config.ts.
 - No branches have been deleted yet. Branch deletion is deferred until PR #9 is merged, so no active integration work is lost.
 - No paid image-generation tests or provider balance checks were run.
+
+
+## CI and routing reconciliation update — 23 December 2026
+
+- Removed the six stray root-level duplicate/reference TypeScript files that were being linted alongside the maintained implementations under `src/`.
+- Corrected formatting in the optional-analysis request test and handler; lint now passes.
+- Restored safe same-provider credential failover for definite HTTP 401 responses. The router marks the rejected credential's model slots unavailable and may try another credential for the same selected provider; it does not jump to another paid provider.
+- Kept 402/403/credit-entitlement failures as hard stops. Transient/uncertain completions and safety refusals also remain hard stops to avoid duplicate charges or policy bypass.
+- Restored the explicitly enabled free Hugging Face Space as a fallback after a definite rejection from the selected paid provider. No paid-provider-to-paid-provider waterfall was reintroduced.
+- CI run #134 passed on commit `24648cdeeafb2c2ab893c151fee30c9936f83ff0`: lint passed, all 156 regression tests passed (including the three previously failing provider-routing tests), and the production build completed successfully.
+- The green CI result verifies static checks, regression tests and production compilation only. It does not verify deployment, provider balance/quota, or a real generated mural.
+- No paid image-generation calls or provider balance probes were run.
+- Historical branches for merged PRs are logically reconciled with `main`; PR #5 is superseded by PR #6. The connected GitHub actions available in this session do not expose remote branch deletion, so the old branch refs remain on GitHub and are safe to delete later through GitHub's branch UI if desired. No active work branch was deleted.
