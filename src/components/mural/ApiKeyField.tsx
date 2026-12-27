@@ -85,14 +85,16 @@ export function ApiKeyField({ value, onChange }: Props) {
               confirm credits, quota or current service availability.
             </p>
             <p>
-              Automatic order: built-in AI, Google Gemini, fal.ai, then Hugging Face. Recently
-              successful options are preferred; cooling-down options are skipped. Experimental free
-              Spaces come last, only if enabled.
+              Each render is pinned to one compatible provider. It may try alternate models or
+              credentials within that same provider, but it will not switch to another paid service
+              if credits are exhausted. To deliberately use your own provider key instead of the
+              built-in account service, turn Account services off and keep only that provider's key
+              saved here. Experimental free Spaces are a separate opt-in and are not guaranteed.
             </p>
             <p>
-              If a service definitely rejects a request, the next compatible service can be used and
-              may charge its usual fee. Uncertain completion and safety refusals stop retries to
-              avoid duplicate generations.
+              A credit or authentication failure stops that render. Choose a different provider
+              deliberately before trying again; the app will not silently bill another service.
+              Uncertain completion and safety refusals also stop retries to avoid duplicate generations.
             </p>
           </>
         )}
