@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireOwner } from "./owner-middleware";
 import { savedImageServiceStatus } from "./image-service-status";
+import { supportsMuralReferences } from "./mural-provider-capabilities";
+import type { ProviderId } from "./generation-router";
 
 /** Only availability flags leave the server, never credentials or key fragments. */
 export const getSavedImageServices = createServerFn({ method: "GET" })
@@ -10,9 +12,6 @@ export const getSavedImageServices = createServerFn({ method: "GET" })
   });
 
 
-import { supportsMuralReferences } from "./mural-provider-capabilities";
-import type { ProviderId } from "./generation-router";
-
 /**
  * Preflight reports configuration and app-side eligibility only. Providers do
  * not expose a reliable, non-billable universal balance check, so this never
@@ -20,14 +19,16 @@ import type { ProviderId } from "./generation-router";
  */
 export const checkImageProviderReadiness = createServerFn({ method: "POST" })
   .middleware([requireOwner])
-  .inputValidator((input: {
-    selectedProvider: ProviderId;
-    browserProviders: ProviderId[];
-    serverFallback: boolean;
-    hfSpaces: boolean;
-    artworkCount: number;
-    wallCount: number;
-  }) => input)
+  .inputValidator(
+    (input: {
+      selectedProvider: ProviderId;
+      browserProviders: ProviderId[];
+      serverFallback: boolean;
+      hfSpaces: boolean;
+      artworkCount: number;
+      wallCount: number;
+    }) => input,
+  )
   .handler(async ({ data }) => {
     const provider = data.selectedProvider;
     const browserConfigured = data.browserProviders.includes(provider);
@@ -44,20 +45,11 @@ export const checkImageProviderReadiness = createServerFn({ method: "POST" })
       provider === "hfspace"
         ? data.hfSpaces
         : browserConfigured || (accountEnabled && accountConfigured);
-    const refsCompatible = supportsMuralReferences(
-      provider,
-      data.artworkCount,
-      data.wallCount > 0,
-    );
+    const refsCompatible = supportsMuralReferences(provider, data.artworkCount, data.wallCount > 0);
     let sharedQuota: "not_applicable" | "available" | "exhausted" | "sign_in_required" =
       "not_applicable";
 
-    if (
-      provider !== "hfspace" &&
-      !browserConfigured &&
-      accountEnabled &&
-      accountConfigured
-    ) {
+    if (provider !== "hfspace" && !browserConfigured && accountEnabled && accountConfigured) {
       const { resolveCaller, checkServerKeyQuota } = await import("./gen-guard.server");
       const { userId } = await resolveCaller();
       if (!userId) {
