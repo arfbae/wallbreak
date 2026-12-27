@@ -175,9 +175,8 @@ function MuralStudio() {
           browserProviders,
           serverFallback: apiKeyState.serverFallback,
           hfSpaces: apiKeyState.hfSpaces === true,
-          artworkCount:
-            mode === "multiwall" ? Math.min(1, filledArtworks.length) : filledArtworks.length,
-          wallCount: mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
+          artworkCount: mode === "combined" ? filledArtworks.length : 1,
+          wallCount: 1,
         },
       });
       setProviderReadiness(readiness.message);
