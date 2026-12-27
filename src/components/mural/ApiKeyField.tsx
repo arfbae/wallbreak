@@ -350,7 +350,11 @@ export function loadStoredApiKeyState(): ApiKeyState {
     return {
       keys,
       serverFallback: fb === null ? true : fb === "1",
-      selectedProvider: (localStorage.getItem("mural.selectedProvider") as ApiKeyState["selectedProvider"]) || "lovable",
+      selectedProvider: ["lovable", "google", "fal", "huggingface", "hfspace"].includes(
+        localStorage.getItem("mural.selectedProvider") ?? "",
+      )
+        ? (localStorage.getItem("mural.selectedProvider") as ApiKeyState["selectedProvider"])
+        : "lovable",
       hfSpaces: localStorage.getItem("mural.hfSpaces") === "1",
     };
   } catch {
