@@ -69,11 +69,14 @@ describe("generation router", () => {
 
   it("pins a render to one provider after a definite credit rejection", async () => {
     const calls: string[] = [];
-    const resources = buildResourcePlan([
-      { key: "built-in", label: "Built-in", provider: "lovable" },
-      { key: "google", label: "Google", provider: "google" },
-      { key: "fal", label: "fal", provider: "fal" },
-    ], ["model"]);
+    const resources = buildResourcePlan(
+      [
+        { key: "built-in", label: "Built-in", provider: "lovable" },
+        { key: "google", label: "Google", provider: "google" },
+        { key: "fal", label: "fal", provider: "fal" },
+      ],
+      ["model"],
+    );
     const out = await renderImageWithFailover(req, resources, {
       fetchImpl: (async (url: string) => {
         calls.push(url);
