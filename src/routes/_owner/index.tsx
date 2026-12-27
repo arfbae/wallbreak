@@ -70,7 +70,7 @@ function MuralStudio() {
   const [plan, setPlan] = useState<CompositionPlan | null>(null);
   const [usePlan, setUsePlan] = useState(true);
 
-  const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({ keys: [], serverFallback: true });
+  const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({ keys: [], serverFallback: true, selectedProvider: "lovable" });
   const { user } = useAuth();
   const [libraryNonce, setLibraryNonce] = useState(0);
 
@@ -159,6 +159,7 @@ function MuralStudio() {
           variant,
           apiKeys: apiKeyState.keys,
           serverFallback: apiKeyState.serverFallback,
+          selectedProvider: apiKeyState.selectedProvider,
           hfSpaces: apiKeyState.hfSpaces === true,
           mode,
           count,
