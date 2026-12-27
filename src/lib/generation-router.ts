@@ -647,7 +647,7 @@ export async function renderImageWithFailover(
         Boolean(request.wallDataUrl),
       ),
   );
-  const plan = usable.sort((a, b) => {
+  const orderedPlan = usable.sort((a, b) => {
     const community = Number(a.provider === "hfspace") - Number(b.provider === "hfspace");
     if (community) return community;
     const aHealth = getHealth(a.id, now());
@@ -657,6 +657,14 @@ export async function renderImageWithFailover(
       aHealth.recentFailures - bHealth.recentFailures
     );
   });
+
+  // Pin this render to ONE provider. Model and credential alternatives within
+  // that provider remain available, but a credit/auth rejection must never
+  // trigger an unexpected charge against a different service.
+  const selectedProvider = orderedPlan[0]?.provider;
+  const plan = selectedProvider
+    ? orderedPlan.filter((resource) => resource.provider === selectedProvider)
+    : [];
 
   if (plan.length === 0) {
     // Everything is cooling down: say why (e.g. credits used up) instead of a generic line.
