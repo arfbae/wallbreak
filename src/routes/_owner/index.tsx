@@ -162,7 +162,9 @@ function MuralStudio() {
           apiKeyState.keys
             .map((key) => detectKeyProvider(key))
             .filter(
-              (provider): provider is Exclude<ReturnType<typeof detectKeyProvider>, "unsupported"> =>
+              (
+                provider,
+              ): provider is Exclude<ReturnType<typeof detectKeyProvider>, "unsupported"> =>
                 provider !== "unsupported",
             ),
         ),
@@ -175,8 +177,7 @@ function MuralStudio() {
           hfSpaces: apiKeyState.hfSpaces === true,
           artworkCount:
             mode === "multiwall" ? Math.min(1, filledArtworks.length) : filledArtworks.length,
-          wallCount:
-            mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
+          wallCount: mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
         },
       });
       setProviderReadiness(readiness.message);
