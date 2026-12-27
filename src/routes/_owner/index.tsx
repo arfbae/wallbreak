@@ -74,7 +74,11 @@ function MuralStudio() {
   const [plan, setPlan] = useState<CompositionPlan | null>(null);
   const [usePlan, setUsePlan] = useState(true);
 
-  const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({ keys: [], serverFallback: true, selectedProvider: "lovable" });
+  const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({
+    keys: [],
+    serverFallback: true,
+    selectedProvider: "lovable",
+  });
   const { user } = useAuth();
   const [libraryNonce, setLibraryNonce] = useState(0);
 
@@ -157,7 +161,10 @@ function MuralStudio() {
         new Set(
           apiKeyState.keys
             .map((key) => detectKeyProvider(key))
-            .filter((provider): provider is Exclude<ReturnType<typeof detectKeyProvider>, "unsupported"> => provider !== "unsupported"),
+            .filter(
+              (provider): provider is Exclude<ReturnType<typeof detectKeyProvider>, "unsupported"> =>
+                provider !== "unsupported",
+            ),
         ),
       );
       const readiness = await checkProvider({
@@ -166,8 +173,10 @@ function MuralStudio() {
           browserProviders,
           serverFallback: apiKeyState.serverFallback,
           hfSpaces: apiKeyState.hfSpaces === true,
-          artworkCount: mode === "multiwall" ? Math.min(1, filledArtworks.length) : filledArtworks.length,
-          wallCount: mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
+          artworkCount:
+            mode === "multiwall" ? Math.min(1, filledArtworks.length) : filledArtworks.length,
+          wallCount:
+            mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
         },
       });
       setProviderReadiness(readiness.message);
@@ -298,7 +307,11 @@ function MuralStudio() {
         </details>
 
         {providerReadiness && (
-          <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+          <p
+            className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground"
+            role="status"
+            aria-live="polite"
+          >
             Provider preflight: {providerReadiness}
           </p>
         )}
