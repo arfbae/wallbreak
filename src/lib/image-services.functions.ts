@@ -40,7 +40,10 @@ export const checkImageProviderReadiness = createServerFn({ method: "POST" })
     const accountConfigured =
       provider === "hfspace" ? data.hfSpaces : Boolean(process.env[envName[provider]]);
     const accountEnabled = data.serverFallback;
-    const sourceAvailable = browserConfigured || (accountEnabled && accountConfigured);
+    const sourceAvailable =
+      provider === "hfspace"
+        ? data.hfSpaces
+        : browserConfigured || (accountEnabled && accountConfigured);
     const refsCompatible = supportsMuralReferences(
       provider,
       data.artworkCount,
@@ -65,7 +68,10 @@ export const checkImageProviderReadiness = createServerFn({ method: "POST" })
       }
     }
 
-    const ready = sourceAvailable && refsCompatible && sharedQuota !== "exhausted" &&
+    const ready =
+      sourceAvailable &&
+      refsCompatible &&
+      sharedQuota !== "exhausted" &&
       sharedQuota !== "sign_in_required";
     return {
       provider,
