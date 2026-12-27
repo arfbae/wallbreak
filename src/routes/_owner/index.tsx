@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast, Toaster } from "sonner";
 
 import { generateMurals } from "@/lib/mural.functions";
+import { checkImageProviderReadiness } from "@/lib/image-services.functions";
+import { detectKeyProvider } from "@/lib/generation-router";
 import { CompositionPlanner } from "@/components/mural/CompositionPlanner";
 import type { CompositionPlan } from "@/lib/ai-features.functions";
 import { UploadZone } from "@/components/mural/UploadZone";
@@ -51,6 +53,7 @@ export const Route = createFileRoute("/_owner/")({
 
 function MuralStudio() {
   const generate = useServerFn(generateMurals);
+  const checkProvider = useServerFn(checkImageProviderReadiness);
   const [artworks, setArtworks] = useState<(string | null)[]>([null, null, null]);
   const [walls, setWalls] = useState<(string | null)[]>([null, null, null]);
   const wall = walls[0] ?? null;
@@ -149,6 +152,27 @@ function MuralStudio() {
         );
       }
       const runMode = mode;
+      const browserProviders = Array.from(
+        new Set(
+          apiKeyState.keys
+            .map((key) => detectKeyProvider(key))
+            .filter((provider): provider is Exclude<ReturnType<typeof detectKeyProvider>, "unsupported"> => provider !== "unsupported"),
+        ),
+      );
+      const readiness = await checkProvider({
+        data: {
+          selectedProvider: apiKeyState.selectedProvider,
+          browserProviders,
+          serverFallback: apiKeyState.serverFallback,
+          hfSpaces: apiKeyState.hfSpaces === true,
+          artworkCount: mode === "multiwall" ? Math.min(1, filledArtworks.length) : filledArtworks.length,
+          wallCount: mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
+        },
+      });
+      if (!readiness.readyToAttempt) {
+        throw new Error(readiness.message);
+      }
+      toast.info(readiness.message, { duration: 4500 });
       const wallSlots = walls.flatMap((w, i) => (w ? [i] : []));
       const artworkSlots = artworks.flatMap((a, i) => (a ? [i] : []));
       const res = await generate({
