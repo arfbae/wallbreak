@@ -94,7 +94,8 @@ export function ApiKeyField({ value, onChange }: Props) {
             <p>
               A credit or authentication failure stops that render. Choose a different provider
               deliberately before trying again; the app will not silently bill another service.
-              Uncertain completion and safety refusals also stop retries to avoid duplicate generations.
+              Uncertain completion and safety refusals also stop retries to avoid duplicate
+              generations.
             </p>
           </>
         )}
