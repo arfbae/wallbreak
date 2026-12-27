@@ -317,8 +317,16 @@ export const generateMurals = createServerFn({ method: "POST" })
     }
     const selectedKeys = keys.filter((key) => key.provider === data.selectedProvider);
     if (data.selectedProvider === "hfspace") {
-      if (!data.hfSpaces) throw new Error("Enable experimental Hugging Face Spaces before selecting this provider.");
-      if (selectedKeys.length === 0) selectedKeys.push({ key: "", label: "HF free Spaces (anonymous)", provider: "hfspace" });
+      if (!data.hfSpaces)
+        throw new Error("Enable experimental Hugging Face Spaces before selecting this provider.");
+      if (selectedKeys.length === 0) {
+        const hfCredential = keys.find((key) => key.provider === "huggingface");
+        selectedKeys.push({
+          key: hfCredential?.key ?? "",
+          label: hfCredential ? "user Hugging Face key for free Spaces" : "HF free Spaces (anonymous)",
+          provider: "hfspace",
+        });
+      }
     }
     if (selectedKeys.length === 0) {
       throw new Error(`Selected provider (${data.selectedProvider}) is not configured or available to this account. Choose a configured provider or enable account services.`);
