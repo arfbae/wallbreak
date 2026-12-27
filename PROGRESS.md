@@ -115,3 +115,7 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - Corrected the router to select the first eligible provider for a render and keep all attempts within that provider only. Model alternatives and credentials belonging to that same provider remain available; a credit/auth rejection cannot trigger a second provider or an unexpected second bill.
 - Added a regression test asserting that a Built-in AI credit rejection makes no Gemini or fal.ai request.
 - This prevents cross-provider surprise charges. It does not restore exhausted credits, verify any provider balance, or guarantee a successful render. A provider-selection control and clear pre-render readiness are still needed so the user can deliberately choose a funded service rather than being stuck with an exhausted default.
+
+
+- Follow-up CI exposed seven tests that still expected the old cross-provider cascade. Updated those assertions to enforce provider pinning, including the opt-in public Space case. The initial lint-only formatting failure was corrected; latest CI is being rerun against the updated test suite.
+- Updated the Image Services panel copy: it no longer promises automatic cross-provider fallback and explains how to deliberately use a personal provider key by disabling account services.
