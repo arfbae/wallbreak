@@ -323,15 +323,19 @@ export const generateMurals = createServerFn({ method: "POST" })
         const hfCredential = keys.find((key) => key.provider === "huggingface");
         selectedKeys.push({
           key: hfCredential?.key ?? "",
-          label: hfCredential ? "user Hugging Face key for free Spaces" : "HF free Spaces (anonymous)",
+          label: hfCredential
+            ? "user Hugging Face key for free Spaces"
+            : "HF free Spaces (anonymous)",
           provider: "hfspace",
         });
       }
     }
     if (selectedKeys.length === 0) {
-      throw new Error(`Selected provider (${data.selectedProvider}) is not configured or available to this account. Choose a configured provider or enable account services.`);
+      throw new Error(
+        `Selected provider (${data.selectedProvider}) is not configured or available to this account. Choose a configured provider or enable account services.`,
+      );
     }
-    const renderKeys = data.selectedProvider === "hfspace" ? selectedKeys : selectedKeys;
+    const renderKeys = selectedKeys;
 
     // Explicit opt-in permits sending references to the official public Space.
     // Reuse the caller's HF token; do not rotate tokens to evade ZeroGPU quotas.
