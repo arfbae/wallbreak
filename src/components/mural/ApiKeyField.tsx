@@ -103,7 +103,11 @@ export function ApiKeyField({ value, onChange }: Props) {
       </div>
       <div className="flex flex-col gap-2 border-t border-white/10 pt-2">
         <label className="text-[10px] font-mono uppercase tracking-[0.15em] text-white/50" htmlFor="mural-provider">Provider for next render</label>
-        <select id="mural-provider" value={value.selectedProvider} onChange={(event) => onChange({ ...value, selectedProvider: event.target.value as ApiKeyState["selectedProvider"] })} className="w-full rounded-md border border-white/10 bg-black/40 px-2 py-2 text-xs text-white">
+        <select id="mural-provider" value={value.selectedProvider} onChange={(event) => {
+            const selectedProvider = event.target.value as ApiKeyState["selectedProvider"];
+            localStorage.setItem("mural.selectedProvider", selectedProvider);
+            onChange({ ...value, selectedProvider });
+          }} className="w-full rounded-md border border-white/10 bg-black/40 px-2 py-2 text-xs text-white">
           <option value="lovable">Built-in AI</option>
           <option value="google">Google Gemini</option>
           <option value="fal">fal.ai</option>
