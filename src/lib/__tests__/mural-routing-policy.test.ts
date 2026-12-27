@@ -178,7 +178,7 @@ describe("reliable service selection", () => {
   });
 
   it.each([401, 402, 403, 429, 400, 404])(
-    "uses another compatible service after definite HTTP %s rejection",
+    "does not switch providers after definite HTTP %s rejection",
     async (status) => {
       const calls: string[] = [];
       const out = await renderImageWithFailover(request, mixedPlan(), {
@@ -187,17 +187,12 @@ describe("reliable service selection", () => {
           expect(String(init?.body)).toContain(request.prompt);
           expect(String(init?.body)).toContain("QQ==");
           expect(String(init?.body)).toContain("Qg==");
-          return calls.length === 1
-            ? new Response("rejected", { status })
-            : Response.json({
-                candidates: [
-                  { content: { parts: [{ inlineData: { mimeType: "image/png", data: "QQ==" } }] } },
-                ],
-              });
+          return new Response("rejected", { status });
         }) as typeof fetch,
       });
-      expect(out.ok).toBe(true);
-      expect(out.attempts.map((a) => a.provider)).toEqual(["lovable", "google"]);
+      expect(out.ok).toBe(false);
+      expect(calls.every((url) => url.includes("ai.gateway.lovable.dev"))).toBe(true);
+      expect(out.attempts.every((attempt) => attempt.provider === "lovable")).toBe(true);
     },
   );
 
