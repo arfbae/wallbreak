@@ -146,3 +146,14 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - The render request now carries the selected provider; the server filters credentials to that provider before routing. A missing/invalid selected provider is rejected rather than silently using another service.
 - Hugging Face public Spaces remain separately opt-in and can use an optional saved HF token; they are not treated as a guaranteed free service.
 - Added request-normalization tests for the provider selection. CI and full regression verification are pending.
+
+
+## Provider selector and pre-render readiness merged — 27 December 2026
+
+- PR #11 was squash-merged into `main` at `cdb089268ae93ea69d322d98825bd833c1cb53e5`.
+- The studio now has a saved provider selector for Built-in AI, Google Gemini, fal.ai, Hugging Face Inference, and separately enabled experimental Hugging Face public Spaces.
+- Every render runs a server-side preflight before generation. It checks selected-provider configuration, supported artwork-plus-wall reference count for each individual render, and the app's own shared-key quota when shared credentials are required.
+- The selected provider is included in the validated render request and the server only passes credentials for that provider to the router. No automatic cross-provider switching is permitted.
+- Preflight results are displayed in the studio. They explicitly distinguish configuration/app eligibility from third-party provider balance, external quota, model access and actual image-edit compatibility. Those external facts cannot be universally and reliably verified without provider-specific calls, some of which may be billable.
+- GitHub Actions run #192 passed: lint, mural prompt/medium regression tests, and production build.
+- This is CI-verified, not live-provider or deployed-app verified. No paid provider calls or balance probes were performed. The live deployment still needs to be confirmed against this main commit.
