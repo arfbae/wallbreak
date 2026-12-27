@@ -117,3 +117,35 @@ describe("optional analysis", () => {
     expect(r.walls).toEqual([img("wall")]);
   });
 });
+
+
+describe("explicit provider selection", () => {
+  it("defaults legacy render requests to Built-in AI", () => {
+    const r = normalizeMuralRequest({
+      artworkDataUrls: [img("artwork")],
+      wallDataUrl: img("wall"),
+    });
+    expect(r.selectedProvider).toBe("lovable");
+  });
+
+  it.each(["lovable", "google", "fal", "huggingface", "hfspace"] as const)(
+    "preserves selected provider %s",
+    (selectedProvider) => {
+      const r = normalizeMuralRequest({
+        artworkDataUrls: [img("artwork")],
+        wallDataUrl: img("wall"),
+        selectedProvider,
+      });
+      expect(r.selectedProvider).toBe(selectedProvider);
+    },
+  );
+
+  it("rejects unknown provider values to the safe built-in default", () => {
+    const r = normalizeMuralRequest({
+      artworkDataUrls: [img("artwork")],
+      wallDataUrl: img("wall"),
+      selectedProvider: "random-provider" as never,
+    });
+    expect(r.selectedProvider).toBe("lovable");
+  });
+});
