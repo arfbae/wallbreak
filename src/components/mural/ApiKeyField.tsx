@@ -15,6 +15,7 @@ export interface ApiKeyState {
   keys: string[];
   serverFallback: boolean;
   hfSpaces?: boolean;
+  selectedProvider: "lovable" | "google" | "fal" | "huggingface" | "hfspace";
 }
 
 interface Props {
@@ -99,6 +100,16 @@ export function ApiKeyField({ value, onChange }: Props) {
             </p>
           </>
         )}
+      </div>
+      <div className="flex flex-col gap-2 border-t border-white/10 pt-2">
+        <label className="text-[10px] font-mono uppercase tracking-[0.15em] text-white/50" htmlFor="mural-provider">Provider for next render</label>
+        <select id="mural-provider" value={value.selectedProvider} onChange={(event) => onChange({ ...value, selectedProvider: event.target.value as ApiKeyState["selectedProvider"] })} className="w-full rounded-md border border-white/10 bg-black/40 px-2 py-2 text-xs text-white">
+          <option value="lovable">Built-in AI</option>
+          <option value="google">Google Gemini</option>
+          <option value="fal">fal.ai</option>
+          <option value="huggingface">Hugging Face Inference</option>
+          <option value="hfspace">Hugging Face public Spaces (experimental)</option>
+        </select>
       </div>
       <div className="flex items-center gap-2">
         <Key className={cn("h-4 w-4 shrink-0", count > 0 ? "text-emerald-400" : "text-white/40")} />
@@ -315,7 +326,7 @@ function PasteImport({
 }
 
 export function loadStoredApiKeyState(): ApiKeyState {
-  if (typeof window === "undefined") return { keys: [], serverFallback: true };
+  if (typeof window === "undefined") return { keys: [], serverFallback: true, selectedProvider: "lovable" };
   let keys: string[] = [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -335,9 +346,10 @@ export function loadStoredApiKeyState(): ApiKeyState {
     return {
       keys,
       serverFallback: fb === null ? true : fb === "1",
+      selectedProvider: (localStorage.getItem("mural.selectedProvider") as ApiKeyState["selectedProvider"]) || "lovable",
       hfSpaces: localStorage.getItem("mural.hfSpaces") === "1",
     };
   } catch {
-    return { keys, serverFallback: true, hfSpaces: false };
+    return { keys, serverFallback: true, hfSpaces: false, selectedProvider: "lovable" };
   }
 }
