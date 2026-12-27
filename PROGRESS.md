@@ -129,3 +129,20 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - Updated the Image Services UI copy to explain provider pinning and the current manual way to use a personal provider key: disable account services and keep only the intended provider key saved.
 - GitHub Actions run #159 passed: lint, mural prompt/medium regression tests, and production build.
 - This is CI-verified only. It does not replenish provider credits, prove current balances, verify that the deployed app has refreshed to this commit, or establish a successful live AI mural render.
+
+
+## Provider selector and pre-render readiness — implementation in progress (27 December 2026)
+
+- Adding an explicit provider choice saved in this browser, rather than an implicit cross-provider cascade.
+- The render request carries the selected provider and the server filters credentials to that provider only.
+- A pre-render readiness check must report configuration and mural-reference compatibility separately from live account credits/quota. No API key presence check can honestly prove that an account is funded.
+
+
+## Provider selector and pre-render readiness — 27 December 2026
+
+- Added a persistent provider selector for Built-in AI, Google Gemini, fal.ai, Hugging Face Inference, and explicitly enabled experimental Hugging Face public Spaces.
+- Added a server-side preflight before every render. It checks that the selected provider has a configured personal/account source, that the current artwork-plus-wall reference count is supported, and (for shared account credentials) that the app's own rolling render quota permits use.
+- The preflight deliberately does **not** claim to know external provider credit balances, billing status, daily quota, or live model availability. These cannot be reliably confirmed by a universal, non-billable check. The user sees this limitation in the result.
+- The render request now carries the selected provider; the server filters credentials to that provider before routing. A missing/invalid selected provider is rejected rather than silently using another service.
+- Hugging Face public Spaces remain separately opt-in and can use an optional saved HF token; they are not treated as a guaranteed free service.
+- Added request-normalization tests for the provider selection. CI and full regression verification are pending.

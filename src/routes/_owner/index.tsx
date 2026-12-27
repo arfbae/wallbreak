@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast, Toaster } from "sonner";
 
 import { generateMurals } from "@/lib/mural.functions";
+import { checkImageProviderReadiness } from "@/lib/image-services.functions";
+import { detectKeyProvider } from "@/lib/generation-router";
 import { CompositionPlanner } from "@/components/mural/CompositionPlanner";
 import type { CompositionPlan } from "@/lib/ai-features.functions";
 import { UploadZone } from "@/components/mural/UploadZone";
@@ -51,6 +53,7 @@ export const Route = createFileRoute("/_owner/")({
 
 function MuralStudio() {
   const generate = useServerFn(generateMurals);
+  const checkProvider = useServerFn(checkImageProviderReadiness);
   const [artworks, setArtworks] = useState<(string | null)[]>([null, null, null]);
   const [walls, setWalls] = useState<(string | null)[]>([null, null, null]);
   const wall = walls[0] ?? null;
@@ -67,10 +70,15 @@ function MuralStudio() {
   const [count, setCount] = useState<1 | 2 | 3>(1);
   const [keepBackground, setKeepBackground] = useState(false);
   const [enableAnalysis, setEnableAnalysis] = useState(false);
+  const [providerReadiness, setProviderReadiness] = useState<string | null>(null);
   const [plan, setPlan] = useState<CompositionPlan | null>(null);
   const [usePlan, setUsePlan] = useState(true);
 
-  const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({ keys: [], serverFallback: true });
+  const [apiKeyState, setApiKeyState] = useState<ApiKeyState>({
+    keys: [],
+    serverFallback: true,
+    selectedProvider: "lovable",
+  });
   const { user } = useAuth();
   const [libraryNonce, setLibraryNonce] = useState(0);
 
@@ -149,6 +157,33 @@ function MuralStudio() {
         );
       }
       const runMode = mode;
+      const browserProviders = Array.from(
+        new Set(
+          apiKeyState.keys
+            .map((key) => detectKeyProvider(key))
+            .filter(
+              (
+                provider,
+              ): provider is Exclude<ReturnType<typeof detectKeyProvider>, "unsupported"> =>
+                provider !== "unsupported",
+            ),
+        ),
+      );
+      const readiness = await checkProvider({
+        data: {
+          selectedProvider: apiKeyState.selectedProvider,
+          browserProviders,
+          serverFallback: apiKeyState.serverFallback,
+          hfSpaces: apiKeyState.hfSpaces === true,
+          artworkCount: mode === "combined" ? filledArtworks.length : 1,
+          wallCount: 1,
+        },
+      });
+      setProviderReadiness(readiness.message);
+      if (!readiness.readyToAttempt) {
+        throw new Error(readiness.message);
+      }
+      toast.info(readiness.message, { duration: 4500 });
       const wallSlots = walls.flatMap((w, i) => (w ? [i] : []));
       const artworkSlots = artworks.flatMap((a, i) => (a ? [i] : []));
       const res = await generate({
@@ -159,6 +194,7 @@ function MuralStudio() {
           variant,
           apiKeys: apiKeyState.keys,
           serverFallback: apiKeyState.serverFallback,
+          selectedProvider: apiKeyState.selectedProvider,
           hfSpaces: apiKeyState.hfSpaces === true,
           mode,
           count,
@@ -269,6 +305,16 @@ function MuralStudio() {
             <ApiKeyField value={apiKeyState} onChange={setApiKeyState} />
           </div>
         </details>
+
+        {providerReadiness && (
+          <p
+            className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground"
+            role="status"
+            aria-live="polite"
+          >
+            Provider preflight: {providerReadiness}
+          </p>
+        )}
 
         <section className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
           <input

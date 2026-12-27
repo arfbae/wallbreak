@@ -302,7 +302,7 @@ export const generateMurals = createServerFn({ method: "POST" })
         const quota = await checkServerKeyQuota(userId);
         if (quota.allowed) {
           quotaUserId = userId;
-          keys.push(...serverKeys);
+          keys.push(...serverKeys.filter((key) => key.provider === data.selectedProvider));
         } else if (keys.length === 0 && !data.hfSpaces) {
           throw new Error(
             `Daily limit reached (${SERVER_KEY_DAILY_LIMIT} renders / 24h on the shared key). Add your own API key to keep going, or try again later.`,
@@ -315,7 +315,27 @@ export const generateMurals = createServerFn({ method: "POST" })
     if (keys.length === 0 && !data.hfSpaces) {
       throw new Error("No API key available. Add your own key or sign in to use the shared key.");
     }
-    const renderKeys = withHfSpaceFallback(keys, data.hfSpaces);
+    const selectedKeys = keys.filter((key) => key.provider === data.selectedProvider);
+    if (data.selectedProvider === "hfspace") {
+      if (!data.hfSpaces)
+        throw new Error("Enable experimental Hugging Face Spaces before selecting this provider.");
+      if (selectedKeys.length === 0) {
+        const hfCredential = keys.find((key) => key.provider === "huggingface");
+        selectedKeys.push({
+          key: hfCredential?.key ?? "",
+          label: hfCredential
+            ? "user Hugging Face key for free Spaces"
+            : "HF free Spaces (anonymous)",
+          provider: "hfspace",
+        });
+      }
+    }
+    if (selectedKeys.length === 0) {
+      throw new Error(
+        `Selected provider (${data.selectedProvider}) is not configured or available to this account. Choose a configured provider or enable account services.`,
+      );
+    }
+    const renderKeys = selectedKeys;
 
     // Explicit opt-in permits sending references to the official public Space.
     // Reuse the caller's HF token; do not rotate tokens to evade ZeroGPU quotas.
