@@ -118,7 +118,6 @@ describe("optional analysis", () => {
   });
 });
 
-
 describe("explicit provider selection", () => {
   it("defaults legacy render requests to Built-in AI", () => {
     const r = normalizeMuralRequest({
