@@ -129,3 +129,10 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - Updated the Image Services UI copy to explain provider pinning and the current manual way to use a personal provider key: disable account services and keep only the intended provider key saved.
 - GitHub Actions run #159 passed: lint, mural prompt/medium regression tests, and production build.
 - This is CI-verified only. It does not replenish provider credits, prove current balances, verify that the deployed app has refreshed to this commit, or establish a successful live AI mural render.
+
+
+## Provider selector and pre-render readiness — implementation in progress (27 December 2026)
+
+- Adding an explicit provider choice saved in this browser, rather than an implicit cross-provider cascade.
+- The render request carries the selected provider and the server filters credentials to that provider only.
+- A pre-render readiness check must report configuration and mural-reference compatibility separately from live account credits/quota. No API key presence check can honestly prove that an account is funded.
