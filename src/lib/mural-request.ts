@@ -109,7 +109,11 @@ export function normalizeMuralRequest(input: RawMuralRequest | null | undefined)
     variant: input.variant === "retry" ? "retry" : "base",
     apiKeys,
     serverFallback: input.serverFallback !== false,
-    selectedProvider: ["lovable", "google", "fal", "huggingface", "hfspace"].includes(input.selectedProvider ?? "") ? input.selectedProvider! : "lovable",
+    selectedProvider: ["lovable", "google", "fal", "huggingface", "hfspace"].includes(
+      input.selectedProvider ?? "",
+    )
+      ? input.selectedProvider!
+      : "lovable",
     hfSpaces: input.hfSpaces === true,
     mode,
     count,
