@@ -70,6 +70,7 @@ function MuralStudio() {
   const [count, setCount] = useState<1 | 2 | 3>(1);
   const [keepBackground, setKeepBackground] = useState(false);
   const [enableAnalysis, setEnableAnalysis] = useState(false);
+  const [providerReadiness, setProviderReadiness] = useState<string | null>(null);
   const [plan, setPlan] = useState<CompositionPlan | null>(null);
   const [usePlan, setUsePlan] = useState(true);
 
@@ -169,6 +170,7 @@ function MuralStudio() {
           wallCount: mode === "multiwall" ? filledWalls.length : filledWalls.length > 0 ? 1 : 0,
         },
       });
+      setProviderReadiness(readiness.message);
       if (!readiness.readyToAttempt) {
         throw new Error(readiness.message);
       }
@@ -294,6 +296,12 @@ function MuralStudio() {
             <ApiKeyField value={apiKeyState} onChange={setApiKeyState} />
           </div>
         </details>
+
+        {providerReadiness && (
+          <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+            Provider preflight: {providerReadiness}
+          </p>
+        )}
 
         <section className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
           <input
