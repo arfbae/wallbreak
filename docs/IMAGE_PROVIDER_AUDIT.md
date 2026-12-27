@@ -44,3 +44,13 @@ OpenAI, OpenRouter, Recraft and Cloudinary are explicitly marked non-mural in `i
 ## Current status
 
 **Not operationally verified.** The latest supplied production screenshot documents exhausted or refused routes. This audit branch adds a spend guard and honest preflight wording; it does not claim to restore credits, prove a live model or produce a successful mural.
+
+
+## 27 December 2026 — spend guard correction
+
+The production error demonstrated that the previous router still continued across providers after credit exhaustion. The router is now being corrected to pin each render to the first eligible provider: model/credential alternatives within that provider may be tried, but it must not silently move to another provider. This is a spend-safety fix, not a provider-credit fix or live-render verification.
+
+
+## 27 December 2026 — UI and regression policy alignment
+
+The Image Services panel now explains that each render is pinned to one provider and that a credit/auth failure requires a deliberate provider change. It also explains the current manual selection workaround: disable account services and leave only the intended personal provider key enabled. The previous tests that expected automatic cross-provider paid fallback have been replaced with assertions that the router does not switch providers. Public Spaces remain separately opt-in and experimental.

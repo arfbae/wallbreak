@@ -130,7 +130,7 @@ describe("multiple free Spaces", () => {
     expect(origins).toEqual(["https://ai.gateway.lovable.dev"]);
   });
 
-  it("falls back to an opted-in Space after the configured API renderer rejects", async () => {
+  it("does not switch to a free Space after the selected API provider rejects", async () => {
     resetHealth();
     const urls: string[] = [];
     const out = await renderImageWithFailover(
@@ -148,28 +148,15 @@ describe("multiple free Spaces", () => {
       ),
       {
         fetchImpl: (async (url) => {
-          const value = String(url);
-          urls.push(value);
-          if (value.includes("ai.gateway.lovable.dev")) {
-            return new Response("unavailable", { status: 404 });
-          }
-          if (value.endsWith("/upload")) return Response.json(["/tmp/art", "/tmp/wall"]);
-          if (value.endsWith("/infer")) return Response.json({ event_id: "job" });
-          if (value.includes("/infer/")) {
-            const origin = new URL(value).origin;
-            return new Response(
-              `event: complete\ndata: [[{"image":{"url":"${origin}/gradio_api/file=result.png"}}],0]\n\n`,
-            );
-          }
-          return new Response(new Uint8Array([1]), {
-            headers: { "content-type": "image/png" },
-          });
+          urls.push(String(url));
+          return new Response("unavailable", { status: 404 });
         }) as typeof fetch,
       },
     );
-    expect(out.ok).toBe(true);
+    expect(out.ok).toBe(false);
+    expect(urls).toHaveLength(1);
     expect(urls[0]).toContain("ai.gateway.lovable.dev");
-    expect(urls.slice(1).every((url) => url.includes(".hf.space"))).toBe(true);
+    expect(urls.some((url) => url.includes(".hf.space"))).toBe(false);
   });
 
   it("uses each Space's own settings and preserves safety refusals", async () => {

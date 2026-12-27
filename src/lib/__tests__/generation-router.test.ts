@@ -67,6 +67,31 @@ describe("generation router", () => {
     }
   });
 
+  it("pins a render to one provider after a definite credit rejection", async () => {
+    const calls: string[] = [];
+    const resources = buildResourcePlan(
+      [
+        { key: "built-in", label: "Built-in", provider: "lovable" },
+        { key: "google", label: "Google", provider: "google" },
+        { key: "fal", label: "fal", provider: "fal" },
+      ],
+      ["model"],
+    );
+    const out = await renderImageWithFailover(req, resources, {
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        return new Response("Not enough credits", { status: 402 });
+      }) as typeof fetch,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("ai.gateway.lovable.dev");
+    expect(out.message).toContain("Built-in AI");
+    expect(out.message).not.toContain("Google Gemini");
+    expect(out.message).not.toContain("fal.ai");
+  });
+
   it("uses every distinct credential up to the default attempt ceiling", async () => {
     const credentials = Array.from({ length: 18 }, (_, i) => ({
       key: `key-${i}`,

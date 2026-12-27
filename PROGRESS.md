@@ -106,3 +106,16 @@ The milestone is complete only when analysis is explicitly optional and defaults
 - All nine historical work branches have been reconciled against the PR history. PRs #1–#4 and #6–#9 are merged; PR #5 was superseded by PR #6. There are no open PRs associated with these work branches.
 - The old branch names remain visible as stale remote refs because branch deletion is not available through the connected GitHub operations used here. They contain no separate unmerged PR work that should be merged into `main` again.
 - The code workflow is CI-verified, not end-to-end mural-verified: no paid provider calls or balance checks were made, and no live generated mural, provider quota, or deployment was verified.
+
+
+## Provider pinning correction — 27 December 2026
+
+- The supplied production error showed one render attempting Built-in AI, Google Gemini, fal.ai, Hugging Face Inference and public Hugging Face Spaces in sequence after credit failures. That is not acceptable spend behaviour.
+- Root cause confirmed in `src/lib/generation-router.ts`: the router sorted all configured provider resources into one plan and continued to the next provider after a definite HTTP 402/credit rejection.
+- Corrected the router to select the first eligible provider for a render and keep all attempts within that provider only. Model alternatives and credentials belonging to that same provider remain available; a credit/auth rejection cannot trigger a second provider or an unexpected second bill.
+- Added a regression test asserting that a Built-in AI credit rejection makes no Gemini or fal.ai request.
+- This prevents cross-provider surprise charges. It does not restore exhausted credits, verify any provider balance, or guarantee a successful render. A provider-selection control and clear pre-render readiness are still needed so the user can deliberately choose a funded service rather than being stuck with an exhausted default.
+
+
+- Follow-up CI exposed seven tests that still expected the old cross-provider cascade. Updated those assertions to enforce provider pinning, including the opt-in public Space case. The initial lint-only formatting failure was corrected; latest CI is being rerun against the updated test suite.
+- Updated the Image Services panel copy: it no longer promises automatic cross-provider fallback and explains how to deliberately use a personal provider key by disabling account services.
