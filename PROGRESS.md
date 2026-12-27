@@ -119,3 +119,13 @@ The milestone is complete only when analysis is explicitly optional and defaults
 
 - Follow-up CI exposed seven tests that still expected the old cross-provider cascade. Updated those assertions to enforce provider pinning, including the opt-in public Space case. The initial lint-only formatting failure was corrected; latest CI is being rerun against the updated test suite.
 - Updated the Image Services panel copy: it no longer promises automatic cross-provider fallback and explains how to deliberately use a personal provider key by disabling account services.
+
+
+## Provider pinning fix merged — 27 December 2026
+
+- PR #10 was squash-merged into `main` at `d808e8b08ca599045449045080b187238854e481`.
+- The router now pins each render to the first eligible provider. It can try alternatives within that provider, but it will not silently continue to a different paid provider after a definite credit/auth rejection.
+- Updated regression tests now reject cross-provider fallback, including fallback from a configured API provider to public Hugging Face Spaces. Existing same-provider credential/model alternatives and the separate opt-in Space-to-Space fallback remain covered.
+- Updated the Image Services UI copy to explain provider pinning and the current manual way to use a personal provider key: disable account services and keep only the intended provider key saved.
+- GitHub Actions run #159 passed: lint, mural prompt/medium regression tests, and production build.
+- This is CI-verified only. It does not replenish provider credits, prove current balances, verify that the deployed app has refreshed to this commit, or establish a successful live AI mural render.
