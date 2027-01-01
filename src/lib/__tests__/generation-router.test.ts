@@ -5,6 +5,7 @@ import {
   detectKeyProvider,
   extractImage,
   isUsable,
+  markFailure,
   renderImageWithFailover,
   resetHealth,
   sanitizeProviderBody,
@@ -306,6 +307,9 @@ describe("generation router", () => {
       { key: "openai-test-key", label: "OpenAI test key", provider: "openai" },
       { key: "google-test-key", label: "Google test key", provider: "google" },
     ]);
+    const googleResource = resources.find((resource) => resource.provider === "google");
+    expect(googleResource).toBeDefined();
+    markFailure(googleResource!.id, "credits");
     const out = await renderImageWithFailover(req, resources, {
       fetchImpl: (async (url: string) => {
         calls.push(url);
