@@ -13,7 +13,7 @@ export type RawMuralRequest = {
   apiKey?: string | null;
   apiKeys?: string[] | null;
   serverFallback?: boolean;
-  selectedProvider?: "lovable" | "google" | "fal" | "huggingface" | "hfspace";
+  selectedProvider?: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace;
   hfSpaces?: boolean;
   mode?: MuralMode;
   count?: number;
@@ -29,7 +29,7 @@ export type MuralRequest = {
   variant: "base" | "retry";
   apiKeys: string[];
   serverFallback: boolean;
-  selectedProvider: "lovable" | "google" | "fal" | "huggingface" | "hfspace";
+  selectedProvider: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace;
   hfSpaces: boolean;
   mode: MuralMode;
   count: number;
@@ -109,7 +109,7 @@ export function normalizeMuralRequest(input: RawMuralRequest | null | undefined)
     variant: input.variant === "retry" ? "retry" : "base",
     apiKeys,
     serverFallback: input.serverFallback !== false,
-    selectedProvider: ["lovable", "google", "fal", "huggingface", "hfspace"].includes(
+    selectedProvider: ["lovable", "google", "openai", "fal", "huggingface", "hfspace"].includes(
       input.selectedProvider ?? "",
     )
       ? input.selectedProvider!

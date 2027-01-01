@@ -34,6 +34,7 @@ export const checkImageProviderReadiness = createServerFn({ method: "POST" })
     const envName: Record<Exclude<ProviderId, "hfspace">, string> = {
       lovable: "LOVABLE_API_KEY",
       google: "GOOGLE_API_KEY",
+      openai: "OPENAI_API_KEY",
       fal: "FAL_KEY",
       huggingface: "HF_TOKEN",
     };

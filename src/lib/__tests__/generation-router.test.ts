@@ -260,9 +260,62 @@ describe("generation router", () => {
   it("skips chat-provider key shapes instead of misrouting them to the gateway", () => {
     expect(detectKeyProvider("sk-or-v1-abc123def456")).toBe("unsupported");
     expect(detectKeyProvider("sk-ant-api03-xyz")).toBe("unsupported");
-    expect(detectKeyProvider("sk-proj-abc123def456")).toBe("unsupported");
+    expect(detectKeyProvider("sk-proj-abc123def456")).toBe("openai");
+    expect(detectKeyProvider("sk-svcacct-abc123def456")).toBe("openai");
     expect(detectKeyProvider("sk-lov-abc123def456")).toBe("lovable");
     expect(detectKeyProvider("AIzaSyD-abc123defghijklmnopq")).toBe("google");
+  });
+
+  it("sends the complete mural request through the selected OpenAI Responses provider", async () => {
+    let calledUrl = "";
+    let calledInit: RequestInit | undefined;
+    const resources = buildResourcePlan([
+      { key: "openai-test-key", label: "OpenAI test key", provider: "openai" },
+    ]);
+    const out = await renderImageWithFailover(req, resources, {
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        calledUrl = url;
+        calledInit = init;
+        return new Response(
+          JSON.stringify({ output: [{ type: "image_generation_call", result: "cG5n" }] }),
+          { status: 200 },
+        );
+      }) as typeof fetch,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(true);
+    expect(calledUrl).toBe("https://api.openai.com/v1/responses");
+    expect(calledInit?.headers).toMatchObject({ Authorization: "Bearer openai-test-key" });
+    const payload = JSON.parse(String(calledInit?.body));
+    expect(payload.model).toBe("gpt-6.3-astra");
+    expect(payload.tools).toEqual([
+      { type: "image_generation", model: "gpt-image-2.5-sunburst", action: "edit" },
+    ]);
+    expect(payload.tool_choice).toEqual({ type: "image_generation" });
+    expect(payload.input[0].content).toEqual([
+      { type: "input_text", text: req.prompt },
+      { type: "input_image", image_url: req.artworkDataUrls[0], detail: "auto" },
+      { type: "input_image", image_url: req.wallDataUrl, detail: "auto" },
+    ]);
+    if (out.ok) expect(out.imageUrl).toBe("data:image/png;base64,cG5n");
+  });
+
+  it("does not switch to another provider after an OpenAI key is rejected", async () => {
+    const calls: string[] = [];
+    const resources = buildResourcePlan([
+      { key: "openai-test-key", label: "OpenAI test key", provider: "openai" },
+      { key: "google-test-key", label: "Google test key", provider: "google" },
+    ]);
+    const out = await renderImageWithFailover(req, resources, {
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        return new Response("invalid api key", { status: 401 });
+      }) as typeof fetch,
+      sleep: noSleep,
+    });
+    expect(out.ok).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toBe("https://api.openai.com/v1/responses");
   });
 
   it("includes safe provider diagnostics for transient failures", async () => {
