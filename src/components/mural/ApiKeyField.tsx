@@ -15,7 +15,7 @@ export interface ApiKeyState {
   keys: string[];
   serverFallback: boolean;
   hfSpaces?: boolean;
-  selectedProvider: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace;
+  selectedProvider: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
 }
 
 interface Props {

@@ -13,7 +13,7 @@ export type RawMuralRequest = {
   apiKey?: string | null;
   apiKeys?: string[] | null;
   serverFallback?: boolean;
-  selectedProvider?: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace;
+  selectedProvider?: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
   hfSpaces?: boolean;
   mode?: MuralMode;
   count?: number;
@@ -29,7 +29,7 @@ export type MuralRequest = {
   variant: "base" | "retry";
   apiKeys: string[];
   serverFallback: boolean;
-  selectedProvider: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace;
+  selectedProvider: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
   hfSpaces: boolean;
   mode: MuralMode;
   count: number;

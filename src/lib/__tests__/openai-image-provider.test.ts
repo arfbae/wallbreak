@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildOpenAIImageRequest, extractOpenAIImage, isOpenAIResponseRefusal } from "../openai-image-provider";
+import {
+  buildOpenAIImageRequest,
+  extractOpenAIImage,
+  isOpenAIResponseRefusal,
+} from "../openai-image-provider";
 
 describe("OpenAI image provider adapter", () => {
   it("builds a Responses API edit request with all reference images in order", () => {
@@ -22,7 +26,10 @@ describe("OpenAI image provider adapter", () => {
     const body = JSON.parse(String(result.init.body));
     expect(body.model).toBe("gpt-6.3-astra");
     expect(body.input[0].content).toEqual([
-      { type: "input_text", text: "Keep the photographed wall unchanged and paint the supplied artwork onto it." },
+      {
+        type: "input_text",
+        text: "Keep the photographed wall unchanged and paint the supplied artwork onto it.",
+      },
       { type: "input_image", image_url: "data:image/png;base64,ARTWORK_ONE", detail: "auto" },
       { type: "input_image", image_url: "data:image/webp;base64,ARTWORK_TWO", detail: "auto" },
       { type: "input_image", image_url: "data:image/jpeg;base64,WALL_PHOTO", detail: "auto" },
@@ -34,12 +41,14 @@ describe("OpenAI image provider adapter", () => {
   });
 
   it("extracts a generated base64 image from the Responses output", () => {
-    expect(extractOpenAIImage({
-      output: [
-        { type: "message", content: [{ type: "output_text", text: "Working." }] },
-        { type: "image_generation_call", result: "cG5n" },
-      ],
-    })).toBe("data:image/png;base64,cG5n");
+    expect(
+      extractOpenAIImage({
+        output: [
+          { type: "message", content: [{ type: "output_text", text: "Working." }] },
+          { type: "image_generation_call", result: "cG5n" },
+        ],
+      }),
+    ).toBe("data:image/png;base64,cG5n");
   });
 
   it("recognises a Responses API refusal content part", () => {

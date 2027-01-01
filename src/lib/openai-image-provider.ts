@@ -45,7 +45,11 @@ export function extractOpenAIImage(data: unknown): string | null {
   for (const item of output) {
     if (!item || typeof item !== "object") continue;
     const record = item as { type?: unknown; result?: unknown };
-    if (record.type === "image_generation_call" && typeof record.result === "string" && record.result) {
+    if (
+      record.type === "image_generation_call" &&
+      typeof record.result === "string" &&
+      record.result
+    ) {
       return "data:image/png;base64," + record.result;
     }
   }
@@ -60,7 +64,10 @@ export function isOpenAIResponseRefusal(data: unknown): boolean {
     const record = item as { type?: unknown; content?: unknown };
     if (record.type !== "message" || !Array.isArray(record.content)) return false;
     return record.content.some(
-      (part) => !!part && typeof part === "object" && (part as { type?: unknown }).type === "refusal",
+      (part) =>
+        !!part &&
+        typeof part === "object" &&
+        (part as { type?: unknown }).type === "refusal",
     );
   });
 }

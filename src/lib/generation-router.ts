@@ -12,7 +12,11 @@
 // text-only prompt.
 import { callHfSpace, spaceFor } from "./hf-space";
 import { supportsMuralReferences } from "./mural-provider-capabilities";
-import { buildOpenAIImageRequest, extractOpenAIImage, isOpenAIResponseRefusal } from "./openai-image-provider";
+import {
+  buildOpenAIImageRequest,
+  extractOpenAIImage,
+  isOpenAIResponseRefusal,
+} from "./openai-image-provider";
 
 export type FailureKind =
   | "rate_limit"
@@ -40,7 +44,13 @@ export interface MuralRequest {
  * artwork images + instructions) and return an edited image. Text-only or
  * single-image services (Recraft, Cloudinary) are deliberately not here.
  */
-export type ProviderId = "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
+export type ProviderId =
+  | "lovable"
+  | "google"
+  | "openai"
+  | "fal"
+  | "huggingface"
+  | "hfspace";
 
 export const PROVIDER_PRIORITY: readonly ProviderId[] = [
   "lovable",
