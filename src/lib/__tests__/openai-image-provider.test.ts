@@ -52,14 +52,20 @@ describe("OpenAI image provider adapter", () => {
   });
 
   it("recognises a Responses API refusal content part", () => {
-    expect(isOpenAIResponseRefusal({
-      output: [{
-        type: "message",
-        content: [{ type: "refusal", refusal: "This request cannot be completed." }],
-      }],
-    })).toBe(true);
-    expect(isOpenAIResponseRefusal({
-      output: [{ type: "image_generation_call", result: "cG5n" }],
-    })).toBe(false);
+    expect(
+      isOpenAIResponseRefusal({
+        output: [
+          {
+            type: "message",
+            content: [{ type: "refusal", refusal: "This request cannot be completed." }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      isOpenAIResponseRefusal({
+        output: [{ type: "image_generation_call", result: "cG5n" }],
+      }),
+    ).toBe(false);
   });
 });

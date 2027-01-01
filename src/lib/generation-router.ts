@@ -44,13 +44,7 @@ export interface MuralRequest {
  * artwork images + instructions) and return an edited image. Text-only or
  * single-image services (Recraft, Cloudinary) are deliberately not here.
  */
-export type ProviderId =
-  | "lovable"
-  | "google"
-  | "openai"
-  | "fal"
-  | "huggingface"
-  | "hfspace";
+export type ProviderId = "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
 
 export const PROVIDER_PRIORITY: readonly ProviderId[] = [
   "lovable",
