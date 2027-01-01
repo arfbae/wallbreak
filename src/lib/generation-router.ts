@@ -12,6 +12,11 @@
 // text-only prompt.
 import { callHfSpace, spaceFor } from "./hf-space";
 import { supportsMuralReferences } from "./mural-provider-capabilities";
+import {
+  buildOpenAIImageRequest,
+  extractOpenAIImage,
+  isOpenAIResponseRefusal,
+} from "./openai-image-provider";
 
 export type FailureKind =
   | "rate_limit"
@@ -39,11 +44,12 @@ export interface MuralRequest {
  * artwork images + instructions) and return an edited image. Text-only or
  * single-image services (Recraft, Cloudinary) are deliberately not here.
  */
-export type ProviderId = "lovable" | "google" | "fal" | "huggingface" | "hfspace";
+export type ProviderId = "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
 
 export const PROVIDER_PRIORITY: readonly ProviderId[] = [
   "lovable",
   "google",
+  "openai",
   "fal",
   "huggingface",
   "hfspace",
@@ -52,6 +58,7 @@ export const PROVIDER_PRIORITY: readonly ProviderId[] = [
 export const PROVIDER_LABEL: Record<ProviderId, string> = {
   lovable: "Built-in AI",
   google: "Google Gemini",
+  openai: "OpenAI",
   fal: "fal.ai",
   huggingface: "Hugging Face",
   hfspace: "Hugging Face free Space",
@@ -78,6 +85,7 @@ export const PROVIDER_MODELS: Record<ProviderId, readonly string[]> = {
     "google/gemini-2.5-flash-image-preview",
   ],
   google: ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-2.5-flash-image"],
+  openai: ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"],
   fal: ["fal-ai/nano-banana-pro/edit", "fal-ai/nano-banana/edit"],
   // Hugging Face Inference Providers, routed to fal's multi-image Qwen editor.
   huggingface: ["fal-ai/qwen-image-edit-2509"],
@@ -92,6 +100,7 @@ export const PROVIDER_MODELS: Record<ProviderId, readonly string[]> = {
 const PROVIDER_CREDITS_HINT: Record<ProviderId, string> = {
   lovable: "credits used up",
   google: "no image allowance — turn on billing in Google AI Studio",
+  openai: "OpenAI API billing or project quota unavailable",
   fal: "account needs a top-up",
   huggingface: "needs pre-paid credits",
   hfspace: "free allowance unavailable",
@@ -106,13 +115,10 @@ export function detectKeyProvider(key: string): ProviderId | "unsupported" {
   if (/^AIza[\w-]{20,}$/.test(k)) return "google";
   if (/^hf_\w{10,}$/.test(k)) return "huggingface";
   if (/^fal_/.test(k) || /^[0-9a-f-]{36}:[0-9a-f]{32}$/i.test(k)) return "fal";
+  if (/^sk-(?:proj|svcacct)-[A-Za-z0-9_-]{10,}$/i.test(k)) return "openai";
   if (/^cloudinary:\/\//i.test(k) || /^CLOUDINARY_URL=/i.test(k)) return "unsupported";
-  // Chat-provider key shapes that can never render a mural. Routing them to
-  // the gateway would only earn a 401 and cool the slot down for 15 minutes;
-  // skipping them keeps a valid key alongside from being wasted on retries.
-  if (/^sk-or-/i.test(k) || /^sk-ant-/i.test(k) || /^sk-(proj|svcacct)-/i.test(k)) {
-    return "unsupported";
-  }
+  // OpenRouter and Anthropic keys are not direct OpenAI API credentials.
+  if (/^sk-or-/i.test(k) || /^sk-ant-/i.test(k)) return "unsupported";
   return "lovable";
 }
 
@@ -479,6 +485,13 @@ export function buildProviderRequest(
   const key = resource.credential.key;
   const json = { "Content-Type": "application/json" };
   switch (resource.provider) {
+    case "openai":
+      return buildOpenAIImageRequest({
+        apiKey: key,
+        imageModel: resource.model,
+        prompt: request.prompt,
+        imageDataUrls: orderedImages(request),
+      });
     case "google":
       return {
         url: `https://generativelanguage.googleapis.com/v1beta/models/${resource.model}:generateContent`,
@@ -533,6 +546,7 @@ export function buildProviderRequest(
 export function extractImage(provider: ProviderId, data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
+  if (provider === "openai") return extractOpenAIImage(data);
   if (provider === "google") {
     const candidates = d["candidates"] as
       | Array<{ content?: { parts?: Array<Record<string, unknown>> } }>
@@ -602,6 +616,7 @@ export function retryAfterDelay(value: string | null, now: number): number {
 
 function responseRefused(data: unknown): boolean {
   if (!data || typeof data !== "object") return false;
+  if (isOpenAIResponseRefusal(data)) return true;
   const d = data as Record<string, unknown>;
   const feedback = d["promptFeedback"] as { blockReason?: unknown } | undefined;
   if (feedback?.blockReason && feedback.blockReason !== "BLOCK_REASON_UNSPECIFIED") return true;

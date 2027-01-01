@@ -11,6 +11,7 @@ export const MURAL_PROVIDER_CAPABILITIES: Record<
 > = {
   lovable: { maxReferences: 4, editsImages: true, community: false },
   google: { maxReferences: 4, editsImages: true, community: false },
+  openai: { maxReferences: 4, editsImages: true, community: false },
   fal: { maxReferences: 4, editsImages: true, community: false },
   huggingface: { maxReferences: 3, editsImages: true, community: false },
   hfspace: { maxReferences: 3, editsImages: true, community: true },

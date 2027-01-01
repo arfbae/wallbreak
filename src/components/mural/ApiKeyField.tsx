@@ -15,7 +15,7 @@ export interface ApiKeyState {
   keys: string[];
   serverFallback: boolean;
   hfSpaces?: boolean;
-  selectedProvider: "lovable" | "google" | "fal" | "huggingface" | "hfspace";
+  selectedProvider: "lovable" | "google" | "openai" | "fal" | "huggingface" | "hfspace";
 }
 
 interface Props {
@@ -120,6 +120,7 @@ export function ApiKeyField({ value, onChange }: Props) {
         >
           <option value="lovable">Built-in AI</option>
           <option value="google">Google Gemini</option>
+          <option value="openai">OpenAI</option>
           <option value="fal">fal.ai</option>
           <option value="huggingface">Hugging Face Inference</option>
           <option value="hfspace">Hugging Face public Spaces (experimental)</option>
@@ -361,7 +362,7 @@ export function loadStoredApiKeyState(): ApiKeyState {
     return {
       keys,
       serverFallback: fb === null ? true : fb === "1",
-      selectedProvider: ["lovable", "google", "fal", "huggingface", "hfspace"].includes(
+      selectedProvider: ["lovable", "google", "openai", "fal", "huggingface", "hfspace"].includes(
         localStorage.getItem("mural.selectedProvider") ?? "",
       )
         ? (localStorage.getItem("mural.selectedProvider") as ApiKeyState["selectedProvider"])

@@ -284,6 +284,7 @@ export const generateMurals = createServerFn({ method: "POST" })
       [
         ["LOVABLE_API_KEY", "lovable", "server key"],
         ["GOOGLE_API_KEY", "google", "server Google key"],
+        ["OPENAI_API_KEY", "openai", "server OpenAI key"],
         ["FAL_KEY", "fal", "server fal key"],
         ["HF_TOKEN", "huggingface", "server Hugging Face key"],
       ] as const

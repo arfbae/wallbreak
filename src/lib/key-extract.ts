@@ -5,6 +5,7 @@ export type DetectedProvider =
   | "huggingface"
   | "fal"
   | "lovable"
+  | "openai"
   | "recraft"
   | "cloudinary"
   | "unknown";
@@ -23,12 +24,13 @@ const LABELS: Record<DetectedProvider, string> = {
   huggingface: "Hugging Face",
   fal: "fal.ai",
   lovable: "Lovable AI",
+  openai: "OpenAI",
   recraft: "Recraft",
   cloudinary: "Cloudinary",
   unknown: "Unknown service",
 };
 
-const USABLE = new Set<DetectedProvider>(["google", "huggingface", "fal", "lovable"]);
+const USABLE = new Set<DetectedProvider>(["google", "huggingface", "fal", "lovable", "openai"]);
 
 export function classifyKey(raw: string, context = ""): DetectedProvider {
   const k = raw.trim();
@@ -38,6 +40,7 @@ export function classifyKey(raw: string, context = ""): DetectedProvider {
   if (/^fal_[\w:]{20,}$/.test(k)) return "fal";
   if (/^cloudinary:\/\//i.test(k)) return "cloudinary";
   if (/^(sk-lov|lov_)/i.test(k)) return "lovable";
+  if (/^sk-(?:proj|svcacct)-[A-Za-z0-9_-]{10,}$/i.test(k)) return "openai";
   const ctx = context.toLowerCase();
   if (/recraft/.test(ctx) && /^[A-Za-z0-9]{48,80}$/.test(k)) return "recraft";
   if (/cloudinary/.test(ctx)) return "cloudinary";
