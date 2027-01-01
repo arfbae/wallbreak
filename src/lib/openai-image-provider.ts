@@ -64,7 +64,8 @@ export function isOpenAIResponseRefusal(data: unknown): boolean {
     const record = item as { type?: unknown; content?: unknown };
     if (record.type !== "message" || !Array.isArray(record.content)) return false;
     return record.content.some(
-      (part) => !!part && typeof part === "object" && (part as { type?: unknown }).type === "refusal",
+      (part) =>
+        !!part && typeof part === "object" && (part as { type?: unknown }).type === "refusal",
     );
   });
 }
